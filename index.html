@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="AI 라우터" />
+  <meta name="apple-mobile-web-app-title" content="AI 분배기" />
   <meta name="theme-color" content="#f5f6fa" />
-  <title>AI 라우터 · 8종 맞춤 분배</title>
+  <title>AI 분배기</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -226,28 +226,37 @@
       <div class="brand">
         <div class="brand-icon">🧭</div>
         <div>
-          <h1>AI 라우터</h1>
-          <p class="sub">8종 성능·한도 맞춤 분배기</p>
+          <h1>AI 분배기</h1>
+          <p class="sub">피클(메인) · 키링(서브) 맞춤 AI 선택</p>
         </div>
       </div>
       <button class="icon-btn" id="openSettings">⚙️ AI 설정</button>
     </header>
 
     <section class="card">
-      <textarea id="goalInput" placeholder="하려는 작업을 적어주세요 (예: 긴 PDF 요약, 당근 판매글 작성, 최저가 비교, X 실시간 반응, 웹앱 수정)"></textarea>
+      <textarea id="goalInput" placeholder="할 일 + 조건을 한 줄로 적어주세요 (예: 당근 판매글, 만년필 최저가 공개비교, PDF 요약, 웹앱 수정)"></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 4px;font-size:12px;color:#374151;">
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;">
+          <input type="checkbox" id="savePickleChk" /> 🥒 피클 한도 절약
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="fmtSummaryChk" /> 📋 결론→근거 3줄
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="fmtCodeChk" /> 💻 코드만
+        </label>
+      </div>
       <div class="btn-row">
-        <button class="btn btn-primary" id="ruleBtn">⚡ 즉시 추천 (0초)</button>
-        <button class="btn btn-ai" id="aiBtn">🧠 AI 정밀 분석</button>
+        <button class="btn btn-ai" id="aiBtn" style="flex:1.4;">🧠 AI 정밀 분석 (추천)</button>
+        <button class="btn btn-secondary" id="ruleBtn" style="flex:0.8;">⚡ 빠른 규칙</button>
       </div>
       <div class="chips" id="quickChips">
-        <button class="chip" data-q="긴 PDF 문서나 자료를 요약·분석하고 싶어">📄 긴 PDF·자료</button>
-        <button class="chip" data-q="쇼핑 최저가랑 배송비·할인 조건 비교해줘">🛒 최저가·쇼핑</button>
-        <button class="chip" data-q="당근마켓 중고 판매글이랑 깔끔한 문구 작성">✍️ 당근·문구</button>
-        <button class="chip" data-q="최신 공식 정보와 출처 기반 팩트체크 검색">🔍 출처·팩트검색</button>
-        <button class="chip" data-q="지금 X(트위터) 실시간 여론과 반응 찾아줘">🐦 X 실시간 반응</button>
-        <button class="chip" data-q="내 계정 로그인, 캘린더, 출석, 웹 실행 자동화">🥒 피클 실행·자동화</button>
-        <button class="chip" data-q="논리적 구조화, 정교한 글쓰기, 코드 리뷰">🧠 정교한 글·코드</button>
-        <button class="chip" data-q="검열 없는 자유 대화와 거친 아이디어 발상">🔓 무검열 대화</button>
+        <button class="chip" data-q="당근마켓 중고 판매글 깔끔하게 작성해줘">✍️ 당근 판매글</button>
+        <button class="chip" data-q="아이폰 개인용 웹앱 기능 기획하고 초안 코드 짜줘">🧩 웹앱 초안</button>
+        <button class="chip" data-q="긴 PDF 문서나 자료 핵심만 요약·분석해줘">📄 긴 문서 요약</button>
+        <button class="chip" data-q="개인정보 없이 공개 쇼핑몰 최저가·배송비 비교해줘">🛒 최저가 비교(키링)</button>
+        <button class="chip" data-q="그림 구도·명암·색감 피드백 받고 싶어">🎨 그림·색감</button>
+        <button class="chip" data-q="보안·개인정보 노출 위험 점검해줘">🛡️ 보안 점검</button>
       </div>
     </section>
 
@@ -297,6 +306,11 @@
       <label for="modelInput">모델 ID</label>
       <input id="modelInput" type="text" value="qwen3.8-27b-uncensored:free" />
       <div class="hint">One AI 기본: qwen3.8-27b-uncensored:free / Gemini 기본: gemini-2.5-flash</div>
+    </div>
+    <div class="field">
+      <label for="extraAiInput">내 추가 AI 메모 (자유 입력)</label>
+      <textarea id="extraAiInput" rows="3" style="width:100%;min-height:70px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;" placeholder="예:&#10;NotebookLM - 긴 자료/음성 요약&#10;Suno - 노래 제작&#10;DeepL - 자연스러운 번역"></textarea>
+      <div class="hint">여기에 적어두면 AI 정밀 분석이 매번 함께 후보로 검토합니다.</div>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-secondary" id="forceReloadRouter" style="flex:0 0 auto;padding:0 12px;" title="화면 새로고침">🔄</button>
@@ -510,14 +524,23 @@
     }
 
     async function runAiEngine(query) {
-      const q = query.trim();
-      if (!q) { showToast("먼저 목적을 입력해 주세요"); return; }
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      const rawQ = query.trim();
+      if (!rawQ) { showToast("먼저 할 일을 입력해 주세요"); return; }
+      const savePickle = $("savePickleChk")?.checked;
+      const fmtSum = $("fmtSummaryChk")?.checked;
+      const fmtCode = $("fmtCodeChk")?.checked;
+      const styleSuffix = [
+        fmtSum ? "답변은 '결론 → 근거 3줄 요약 → 다음 액션' 순서로 짧게." : "",
+        fmtCode ? "설명 없이 복붙 가능한 코드만 출력해줘." : ""
+      ].filter(Boolean).join(" ");
+      const q = rawQ + (styleSuffix ? `\n[출력 조건: ${styleSuffix}]` : "");
+
+      const saved = getSavedSettings();
       const prov = saved.provider || "oneai";
       const activeKey = (saved.keys && saved.keys[prov]) || saved.apiKey || "";
       const activeModel = (saved.models && saved.models[prov]) || saved.model || "";
       if (!activeKey) {
-        showToast("먼저 API 키를 설정해 주세요");
+        showToast("먼저 ⚙️ AI 설정에서 API 키를 저장해 주세요");
         openSettingsModal();
         return;
       }
@@ -526,19 +549,20 @@
       btn.disabled = true;
       btn.textContent = "⏳ 분석 중...";
 
-      const systemPrompt = `너는 사용자의 AI 8종 분배 전문가다. 아래 8종 중 퍼포먼스와 한도 효율이 가장 높은 1순위와 대안을 고르고 JSON만 반환하라.
-목록(id):
-- gemini: 제미나이 플러스(유료, 한도 넉넉, 긴 PDF/문서/그림/초안)
-- pickle: 피클(웹 로그인/캘린더/자동화/미니앱 실행, 단 일일 한도 절약 필요)
+      const extraAi = (saved.extraAi || "").trim();
+      const systemPrompt = `너는 사용자의 AI 업무 분배 전문가다. 아래 보유 AI(및 사용자 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안을 고르고 JSON만 반환하라.
+기본 분업 원칙:
+- 피클(pickle): 메인 비서. 계정/로그인/캘린더/파일/웹앱 배포/개인정보가 필요한 작업. 단, 일일 한도를 아껴야 하므로 일반 초안/요약/기획은 제미나이 플러스나 다른 AI로 보낸다.${savePickle ? "\n- [중요: 현재 '피클 한도 절약 모드' ON! 피클 전용 실행(캘린더/메일/계정/배포)이 아니면 피클 대신 제미나이 플러스 또는 One AI/챗지피티로 우회 추천하라.]" : ""}
+- 키링(keyring): 서브 정찰병(개인정보 최소화). 실명·주소·계정 없이 할 수 있는 공개 최저가 비교, 맛집/전시/숙소 탐색, 단발성 웹 정찰만 맡긴다. 키링을 고르면 프롬프트 맨 앞에 반드시 "[주의: 개인정보·실명·상세주소·계정 없이 공개 조건으로만 검색]"을 넣고, 팁에 "결과만 받아 실제 결제·저장은 피클에게 맡기세요"를 적어라.
+- gemini: 제미나이 플러스(유료, 한도 넉넉, 긴 PDF/문서/그림/웹앱 초안)
 - chatgpt: 챗지피티 무료(당근 판매글/짧은 문구/번역/가벼운 질문)
-- claude: 클로드 무료(정교한 글/논리/코드, 대화 길이 제한 주의)
+- claude: 클로드 무료(정교한 글/논리/코드)
 - perplexity: 퍼플렉시티 무료(최신 공식 정보/출처/팩트체크)
 - grok: 그록 무료(X 트위터 실시간 반응/여론/트렌드)
-- keyring: 키링 무료(쇼핑 최저가/생활 예약, 단 한도 극도로 제한돼 꼭 필요할 때만)
-- chatbox: Chatbox One AI(무검열/자유 발상, 1일 100회 무료)
+- chatbox: Chatbox One AI(무검열/자유 발상, 1일 100회 무료)${extraAi ? `\n사용자 추가 보유 AI 목록(적합하면 primaryName에 이름을 직접 써서 추천 가능):\n${extraAi}` : ""}
 
 반드시 아래 JSON 형식으로만 답하라:
-{"primaryId":"id","altId":"id","reason":"한 줄 이유","efficiency":"한도 효율 분석","tip":"주의점/팁","prompt":"선택한 AI에 바로 붙여넣을 최적 프롬프트"}`;
+{"primaryId":"id(추가AI면 custom)","primaryName":"선택한 AI 이름","altId":"id","reason":"한 줄 이유","efficiency":"한도 효율 분석","tip":"주의점/팁","prompt":"선택한 AI에 바로 붙여넣을 최적 프롬프트${styleSuffix ? ` (${styleSuffix} 포함)` : ""}"}`;
 
       try {
         let rawText = "";
@@ -580,21 +604,37 @@
         const jsonMatch = rawText.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error("JSON 파싱 실패");
         const parsed = JSON.parse(jsonMatch[0]);
-        renderResult({
-          mode: "ai",
-          primaryId: TOOLS[parsed.primaryId] ? parsed.primaryId : "gemini",
-          altId: TOOLS[parsed.altId] ? parsed.altId : "chatgpt",
-          reason: parsed.reason || "목적에 맞는 최적 모델로 배분했습니다.",
-          efficiency: parsed.efficiency || "한도와 성능을 함께 고려한 추천입니다.",
-          tip: parsed.tip || "민감한 개인정보는 가리고 입력하세요.",
-          prompt: parsed.prompt || q
-        });
+        if (parsed.primaryId === "custom" && parsed.primaryName) {
+          $("modeBadge").textContent = "🧠 AI 정밀 분석";
+          $("modeBadge").className = "badge badge-ai";
+          $("resPrimary").textContent = parsed.primaryName;
+          $("resQuota").textContent = "내 추가 AI";
+          $("resReason").textContent = parsed.reason || "";
+          $("resEfficiency").textContent = parsed.efficiency || "";
+          $("resTip").textContent = parsed.tip || "";
+          $("resPrompt").textContent = parsed.prompt || q;
+          $("openAiLink").href = "#";
+          $("openAiLink").dataset.prompt = parsed.prompt || q;
+          const a = TOOLS[parsed.altId] || TOOLS.gemini;
+          $("resAlt").innerHTML = `대안 추천: <strong>${a.name}</strong> (${a.role})`;
+          $("resultCard").classList.remove("hidden");
+        } else {
+          renderResult({
+            mode: "ai",
+            primaryId: TOOLS[parsed.primaryId] ? parsed.primaryId : "gemini",
+            altId: TOOLS[parsed.altId] ? parsed.altId : "chatgpt",
+            reason: parsed.reason || "목적에 맞는 최적 모델로 배분했습니다.",
+            efficiency: parsed.efficiency || "한도와 성능을 함께 고려한 추천입니다.",
+            tip: parsed.tip || "민감한 개인정보는 가리고 입력하세요.",
+            prompt: parsed.prompt || q
+          });
+        }
       } catch (err) {
         showToast(`AI 분석 실패(${err.message}) · 규칙 추천으로 전환`);
         runRuleEngine(q);
       } finally {
         btn.disabled = false;
-        btn.textContent = "🧠 AI 정밀 분석";
+        btn.textContent = "🧠 AI 정밀 분석 (추천)";
       }
     }
 
@@ -620,13 +660,14 @@
       const models = Object.assign({}, saved.models || {});
       if (saved.apiKey && !keys[prov]) keys[prov] = saved.apiKey;
       if (saved.model && !models[prov]) models[prov] = saved.model;
-      return { provider: prov, keys, models };
+      return { provider: prov, keys, models, extraAi: saved.extraAi || "" };
     }
     function openSettingsModal() {
       const s = getSavedSettings();
       $("providerSelect").value = s.provider;
       $("apiKeyInput").value = s.keys[s.provider] || "";
       $("modelInput").value = s.models[s.provider] || (s.provider === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+      if ($("extraAiInput")) $("extraAiInput").value = s.extraAi || "";
       $("settingsDialog").showModal();
     }
 
@@ -653,7 +694,8 @@
         apiKey: s.keys[p],
         model: s.models[p],
         keys: s.keys,
-        models: s.models
+        models: s.models,
+        extraAi: $("extraAiInput") ? $("extraAiInput").value.trim() : (s.extraAi || "")
       }));
       $("settingsDialog").close();
       showToast("이 아이폰에 안전하게 저장됐어요");
