@@ -299,8 +299,9 @@
       <div class="hint">One AI 기본: qwen3.8-27b-uncensored:free / Gemini 기본: gemini-2.5-flash</div>
     </div>
     <div class="btn-row">
+      <button type="button" class="btn btn-secondary" id="forceReloadRouter" style="flex:0 0 auto;padding:0 12px;" title="화면 새로고침">🔄</button>
       <button class="btn btn-secondary" id="closeSettings">닫기</button>
-      <button class="btn btn-primary" id="saveSettings">저장하기</button>
+      <button type="button" class="btn btn-primary" id="saveSettings">저장하기</button>
     </div>
   </dialog>
 
@@ -636,6 +637,11 @@
       $("modelInput").value = s.models[p] || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
     });
     $("openSettings").addEventListener("click", openSettingsModal);
+    $("forceReloadRouter").addEventListener("click", () => {
+      const u = new URL(location.href);
+      u.searchParams.set("v", String(Date.now()));
+      location.replace(u.toString());
+    });
     $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettings").addEventListener("click", () => {
       const s = getSavedSettings();
