@@ -477,15 +477,7 @@
       const t = TOOLS[id];
       if (!t) return;
       if (t.appUrl) {
-        const started = Date.now();
         window.location.href = t.appUrl;
-        if (t.url && !t.url.startsWith("pickle://")) {
-          setTimeout(() => {
-            if (!document.hidden && Date.now() - started < 1600) {
-              window.open(t.url, "_blank", "noopener");
-            }
-          }, 900);
-        }
       } else if (t.url) {
         window.open(t.url, "_blank", "noopener");
       }
