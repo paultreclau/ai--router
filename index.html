@@ -327,6 +327,7 @@
         name: "제미나이 플러스 (Gemini Plus)",
         short: "유료 플러스 · 넉넉한 한도",
         url: "https://gemini.google.com/app",
+        appUrl: "googlegemini://",
         role: "긴 PDF·장문 분석·그림/초안",
         quota: "플러스 유료 (여유)"
       },
@@ -334,6 +335,7 @@
         name: "피클 (Pickle)",
         short: "실행·연동 전용 · 한도 아끼기",
         url: "pickle://",
+        appUrl: "pickle://",
         role: "웹 로그인·캘린더·자동화·미니앱",
         quota: "일일 한도 절약 권장"
       },
@@ -341,6 +343,7 @@
         name: "챗지피티 (ChatGPT 무료)",
         short: "무료 · 가벼운 문구/번역",
         url: "https://chatgpt.com/",
+        appUrl: "chatgpt://",
         role: "당근 글·문구 교정·짧은 번역",
         quota: "무료 (가벼운 작업 최적)"
       },
@@ -348,6 +351,7 @@
         name: "클로드 (Claude 무료)",
         short: "무료 · 정교한 글·코드",
         url: "https://claude.ai/",
+        appUrl: "claude://",
         role: "논리 구조화·정교한 작문·코드",
         quota: "무료 (대화 길이 제한 주의)"
       },
@@ -355,6 +359,7 @@
         name: "퍼플렉시티 (Perplexity 무료)",
         short: "무료 · 출처 검색",
         url: "https://www.perplexity.ai/",
+        appUrl: "perplexity://",
         role: "최신 공식 정보·출처·팩트체크",
         quota: "무료 (검색 특화)"
       },
@@ -362,6 +367,7 @@
         name: "그록 (Grok 무료)",
         short: "무료 · X 실시간 반응",
         url: "https://grok.com/",
+        appUrl: "grok://",
         role: "X 여론·트렌드·실시간 이슈",
         quota: "무료 (X 연동 강점)"
       },
@@ -369,6 +375,7 @@
         name: "키링 (Keyring 무료)",
         short: "무료 · 극도로 제한됨",
         url: "https://keyring.ai/",
+        appUrl: "keyring://",
         role: "쇼핑 최저가·단발 생활 검색",
         quota: "한도 매우 적음 (아껴 쓰기)"
       },
@@ -376,6 +383,7 @@
         name: "Chatbox (One AI)",
         short: "하루 100회 무료 · 무검열",
         url: "https://oneaiapikey.com/",
+        appUrl: "chatbox://",
         role: "무검열 대화·자유 브레인스토밍",
         quota: "1일 100회 (무검열 33회)"
       }
@@ -466,13 +474,31 @@
       setTimeout(() => t.classList.remove("show"), 1800);
     }
 
+    function openToolSmart(id) {
+      const t = TOOLS[id];
+      if (!t) return;
+      if (t.appUrl) {
+        const started = Date.now();
+        window.location.href = t.appUrl;
+        if (t.url && !t.url.startsWith("pickle://")) {
+          setTimeout(() => {
+            if (!document.hidden && Date.now() - started < 1600) {
+              window.open(t.url, "_blank", "noopener");
+            }
+          }, 900);
+        }
+      } else if (t.url) {
+        window.open(t.url, "_blank", "noopener");
+      }
+    }
+
     function renderDirectory() {
       const box = $("toolDirectory");
       box.innerHTML = Object.entries(TOOLS).map(([id, t]) => `
-        <a class="tool-mini" href="${t.url}" target="_blank" rel="noopener">
+        <button type="button" class="tool-mini" style="text-align:left;cursor:pointer;font-family:inherit;" onclick="openToolSmart('${id}')">
           <strong>${t.name.split(" (")[0]}</strong>
           <span>${t.role}</span>
-        </a>
+        </button>
       `).join("");
     }
 
@@ -490,6 +516,7 @@
       $("resTip").textContent = tip;
       $("resPrompt").textContent = prompt;
       $("openAiLink").href = p.url;
+      $("openAiLink").dataset.toolId = primaryId;
       $("openAiLink").dataset.prompt = prompt;
       $("resAlt").innerHTML = `대안 AI: <strong>${a.name}</strong> · ${a.role}`;
       $("resultCard").classList.remove("hidden");
@@ -614,6 +641,7 @@
           $("resTip").textContent = parsed.tip || "";
           $("resPrompt").textContent = parsed.prompt || q;
           $("openAiLink").href = "#";
+          $("openAiLink").dataset.toolId = "";
           $("openAiLink").dataset.prompt = parsed.prompt || q;
           const a = TOOLS[parsed.altId] || TOOLS.gemini;
           $("resAlt").innerHTML = `대안 추천: <strong>${a.name}</strong> (${a.role})`;
@@ -714,15 +742,16 @@
       showToast("프롬프트를 복사했어요");
     });
     $("openAiLink").addEventListener("click", (e) => {
-      const url = e.currentTarget.getAttribute("href") || "#";
+      e.preventDefault();
+      const toolId = e.currentTarget.dataset.toolId || "";
       const txt = e.currentTarget.dataset.prompt || $("resPrompt").textContent;
       copyText(txt);
-      if (!url || url === "#") {
-        e.preventDefault();
+      if (!toolId || !TOOLS[toolId]) {
         showToast("복사 완료! 해당 AI 앱을 열어 붙여넣으세요");
         return;
       }
-      showToast("복사 완료! 해당 AI 앱으로 이동합니다");
+      showToast("복사 완료! 아이폰 앱을 엽니다");
+      openToolSmart(toolId);
     });
 
     const DRAFT_KEY = "ai_router_draft_v1";
