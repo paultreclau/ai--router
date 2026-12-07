@@ -512,7 +512,10 @@
       const q = query.trim();
       if (!q) { showToast("먼저 목적을 입력해 주세요"); return; }
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      if (!saved.apiKey) {
+      const prov = saved.provider || "oneai";
+      const activeKey = (saved.keys && saved.keys[prov]) || saved.apiKey || "";
+      const activeModel = (saved.models && saved.models[prov]) || saved.model || "";
+      if (!activeKey) {
         showToast("먼저 API 키를 설정해 주세요");
         openSettingsModal();
         return;
@@ -538,9 +541,9 @@
 
       try {
         let rawText = "";
-        if (saved.provider === "gemini") {
-          const model = saved.model || "gemini-2.5-flash";
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(saved.apiKey)}`, {
+        if (prov === "gemini") {
+          const model = activeModel || "gemini-2.5-flash";
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(activeKey)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -552,12 +555,12 @@
           const data = await res.json();
           rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         } else {
-          const model = saved.model || "qwen3.8-27b-uncensored:free";
+          const model = activeModel || "qwen3.8-27b-uncensored:free";
           const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "Authorization": `Bearer ${saved.apiKey}`
+              "Authorization": `Bearer ${activeKey}`
             },
             body: JSON.stringify({
               model,
@@ -609,24 +612,42 @@
       }
     }
 
-    function openSettingsModal() {
+    function getSavedSettings() {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      $("providerSelect").value = saved.provider || "oneai";
-      $("apiKeyInput").value = saved.apiKey || "";
-      $("modelInput").value = saved.model || (saved.provider === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+      const prov = saved.provider || "oneai";
+      const keys = Object.assign({}, saved.keys || {});
+      const models = Object.assign({}, saved.models || {});
+      if (saved.apiKey && !keys[prov]) keys[prov] = saved.apiKey;
+      if (saved.model && !models[prov]) models[prov] = saved.model;
+      return { provider: prov, keys, models };
+    }
+    function openSettingsModal() {
+      const s = getSavedSettings();
+      $("providerSelect").value = s.provider;
+      $("apiKeyInput").value = s.keys[s.provider] || "";
+      $("modelInput").value = s.models[s.provider] || (s.provider === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
       $("settingsDialog").showModal();
     }
 
     $("providerSelect").addEventListener("change", (e) => {
-      $("modelInput").value = e.target.value === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free";
+      const p = e.target.value;
+      const s = getSavedSettings();
+      $("apiKeyInput").value = s.keys[p] || "";
+      $("modelInput").value = s.models[p] || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
     });
     $("openSettings").addEventListener("click", openSettingsModal);
     $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettings").addEventListener("click", () => {
+      const s = getSavedSettings();
+      const p = $("providerSelect").value;
+      s.keys[p] = $("apiKeyInput").value.trim();
+      s.models[p] = $("modelInput").value.trim();
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        provider: $("providerSelect").value,
-        apiKey: $("apiKeyInput").value.trim(),
-        model: $("modelInput").value.trim()
+        provider: p,
+        apiKey: s.keys[p],
+        model: s.models[p],
+        keys: s.keys,
+        models: s.models
       }));
       $("settingsDialog").close();
       showToast("이 아이폰에 안전하게 저장됐어요");
