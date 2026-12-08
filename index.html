@@ -703,7 +703,7 @@
 
     const TOOL_LOGOS = {
       gemini: { domain: "gemini.google.com", emoji: "✨" },
-      pickle: { custom: "ㅍ", bg: "#7dd3fc", fg: "#0f172a" },
+      pickle: { custom: "🥒", bg: "transparent", fg: "inherit" },
       chatgpt: { domain: "chatgpt.com", emoji: "💬" },
       claude: { domain: "claude.ai", emoji: "🟠" },
       perplexity: { domain: "www.perplexity.ai", emoji: "🔎" },
@@ -722,7 +722,8 @@
       const l = TOOL_LOGOS[id];
       if (!l) return "";
       if (l.custom) {
-        return `<span style="width:20px;height:20px;border-radius:6px;background:${l.bg};color:${l.fg};display:inline-grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0;">${l.custom}</span>`;
+        const fs = l.bg === "transparent" ? "16px" : "12px";
+        return `<span style="width:20px;height:20px;border-radius:6px;background:${l.bg};color:${l.fg};display:inline-grid;place-items:center;font-size:${fs};font-weight:800;flex-shrink:0;line-height:1;">${l.custom}</span>`;
       }
       const src = l.src || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(l.domain)}&sz=64`;
       return `<img src="${src}" alt="" width="20" height="20" loading="lazy" style="width:20px;height:20px;border-radius:6px;object-fit:cover;flex-shrink:0;background:#fff;" onerror="this.outerHTML='<span style=&quot;width:20px;height:20px;display:inline-grid;place-items:center;font-size:14px;flex-shrink:0;&quot;>${l.emoji}</span>'" />`;
