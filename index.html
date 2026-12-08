@@ -710,12 +710,12 @@
       grok: { domain: "grok.com", emoji: "𝕏" },
       keyring: { domain: "keyring.ai", emoji: "🔑" },
       chatbox: { domain: "chatboxai.app", emoji: "📦" },
-      clovanote: { domain: "clovanote.naver.com", emoji: "🎙️" },
+      clovanote: { src: "https://clovanote.naver.com/favicon.ico", emoji: "🎙️" },
       notebooklm: { domain: "notebooklm.google.com", emoji: "📓" },
       genspark: { domain: "www.genspark.ai", emoji: "⚡" },
       aistudio: { domain: "aistudio.google.com", emoji: "🧪" },
       gemini_free: { domain: "gemini.google.com", emoji: "✨" },
-      shallot: { domain: "shallot.chat", emoji: "🧅" }
+      shallot: { src: "https://shallot.chat/apple-icon.png", emoji: "🧅" }
     };
 
     function getToolLogoHtml(id) {
@@ -724,7 +724,7 @@
       if (l.custom) {
         return `<span style="width:20px;height:20px;border-radius:6px;background:${l.bg};color:${l.fg};display:inline-grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0;">${l.custom}</span>`;
       }
-      const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(l.domain)}&sz=64`;
+      const src = l.src || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(l.domain)}&sz=64`;
       return `<img src="${src}" alt="" width="20" height="20" loading="lazy" style="width:20px;height:20px;border-radius:6px;object-fit:cover;flex-shrink:0;background:#fff;" onerror="this.outerHTML='<span style=&quot;width:20px;height:20px;display:inline-grid;place-items:center;font-size:14px;flex-shrink:0;&quot;>${l.emoji}</span>'" />`;
     }
 
