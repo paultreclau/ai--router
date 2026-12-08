@@ -278,6 +278,13 @@
 
     <section class="card">
       <textarea id="goalInput" placeholder="할 일 + 조건을 한 줄로 적어주세요 (예: 당근 판매글, 만년필 최저가 공개비교, PDF 요약, 웹앱 수정)"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">
+        <button type="button" id="pasteGoalBtn" style="border:1px solid var(--border);background:#f9fafb;color:#374151;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">📋 붙여넣기</button>
+        <button type="button" id="clearGoalBtn" style="border:1px solid var(--border);background:#f9fafb;color:#6b7280;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">✕ 지우기</button>
+      </div>
+      <div id="privacyAlert" class="hidden" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12px;line-height:1.45;font-weight:600;">
+        ⚠️ 전화번호·계좌·상세주소 등 개인정보가 감지됐어요. 외부 무료 AI 대신 <strong>피클</strong>에 맡기는 걸 권장합니다.
+      </div>
       <div class="btn-row" style="margin-top:8px;">
         <button class="btn btn-ai" id="aiBtn" style="flex:1.4;">🧠 AI 정밀 분석 (추천)</button>
         <button class="btn btn-secondary" id="ruleBtn" style="flex:0.8;">⚡ 빠른 규칙</button>
@@ -297,8 +304,11 @@
         <div class="meta-row"><span class="meta-k">한도 효율</span><span class="meta-v" id="resEfficiency"></span></div>
         <div class="meta-row"><span class="meta-k">주의/팁</span><span class="meta-v" id="resTip"></span></div>
       </div>
-      <div style="font-size:12.5px;font-weight:700;color:#374151;">바로 쓸 프롬프트</div>
-      <div class="prompt-box" id="resPrompt"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12.5px;font-weight:700;color:#374151;">바로 쓸 프롬프트</span>
+        <span style="font-size:11px;color:var(--muted);">눌러서 바로 수정 가능</span>
+      </div>
+      <textarea class="prompt-box" id="resPrompt" rows="5" style="width:100%;font-family:inherit;resize:vertical;outline:none;"></textarea>
       <div class="btn-row">
         <button class="btn btn-secondary" id="copyPromptBtn">📋 프롬프트 복사</button>
         <a class="btn btn-open" id="openAiLink" href="#" target="_blank" rel="noopener">🚀 복사 후 열기</a>
@@ -316,6 +326,17 @@
       </div>
       <div class="grid-tools" id="toolDirectory"></div>
     </section>
+
+    <details class="card" id="historyCard" style="padding:12px 15px;">
+      <summary style="font-size:13px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+        <span>🕒 최근 분배 기록 (<span id="historyCount">0</span>)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:500;">눌러서 보기</span>
+      </summary>
+      <div id="historyList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+        <button type="button" id="clearHistoryBtn" style="border:none;background:none;color:var(--muted);font-size:11.5px;cursor:pointer;padding:2px 4px;">기록 비우기</button>
+      </div>
+    </details>
   </div>
 
   <dialog id="settingsDialog">
@@ -344,11 +365,10 @@
     </div>
     <div class="field">
       <label for="extraAiInput">내 추가 AI 메모 (자유 입력)</label>
-      <textarea id="extraAiInput" rows="3" style="width:100%;min-height:70px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;" placeholder="예:&#10;NotebookLM - 긴 자료/음성 요약&#10;Suno - 노래 제작&#10;DeepL - 자연스러운 번역"></textarea>
+      <textarea id="extraAiInput" rows="3" style="width:100%;min-height:70px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;" placeholder="예:&#10;Suno - 노래 제작&#10;DeepL - 자연스러운 번역&#10;Gamma - 발표자료 생성"></textarea>
       <div class="hint">여기에 적어두면 AI 정밀 분석이 매번 함께 후보로 검토합니다.</div>
     </div>
     <div class="btn-row">
-      <button type="button" class="btn btn-secondary" id="forceReloadRouter" style="flex:0 0 auto;padding:0 12px;" title="화면 새로고침">🔄</button>
       <button class="btn btn-secondary" id="closeSettings">닫기</button>
       <button type="button" class="btn btn-primary" id="saveSettings">저장하기</button>
     </div>
@@ -766,7 +786,53 @@
       });
     })();
 
-    function renderResult({ mode, modeLabel, primaryId, alts, altId, reason, efficiency, tip, prompt }) {
+    function setResPromptValue(txt) {
+      const el = $("resPrompt");
+      el.value = txt || "";
+      el.style.height = "auto";
+      el.style.height = Math.min(260, Math.max(96, el.scrollHeight + 4)) + "px";
+    }
+
+    const HISTORY_KEY = "ai_router_history_v1";
+    function getHistoryList() {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(list) ? list : [];
+      } catch { return []; }
+    }
+    function saveHistoryItem(item) {
+      const q = (item.query || "").trim();
+      if (!q) return;
+      const list = getHistoryList().filter((x) => x.query !== q);
+      list.unshift({ ...item, ts: Date.now() });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 5)));
+      renderHistory();
+    }
+    function renderHistory() {
+      const list = getHistoryList();
+      if ($("historyCount")) $("historyCount").textContent = String(list.length);
+      const box = $("historyList");
+      if (!box) return;
+      if (!list.length) {
+        box.innerHTML = `<div style="font-size:12px;color:var(--muted);">아직 기록이 없어요.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item, i) => `
+        <button type="button" class="tool-mini" data-hist-idx="${i}" style="text-align:left;cursor:pointer;font-family:inherit;padding:8px 10px;">
+          <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${(item.query || "").replace(/</g, "&lt;")}</strong>
+          <span style="font-size:11px;">${(item.primaryName || "").replace(/</g, "&lt;")}</span>
+        </button>
+      `).join("");
+    }
+
+    function checkPrivacyWarning(text) {
+      const box = $("privacyAlert");
+      if (!box) return;
+      const hasPii = /01[016789]-?\d{3,4}-?\d{4}|\d{6}-?[1-4]\d{6}|\d{3,4}-\d{2,6}-\d{4,}|\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}|\d+동\s*\d+호/.test(text || "");
+      box.classList.toggle("hidden", !hasPii);
+    }
+
+    function renderResult({ mode, modeLabel, primaryId, alts, altId, reason, efficiency, tip, prompt, skipHistory }) {
       const p = TOOLS[primaryId] || TOOLS.chatgpt;
       const badge = $("modeBadge");
       badge.className = mode === "ai" ? "badge badge-ai" : "badge badge-rule";
@@ -777,10 +843,24 @@
       $("resReason").textContent = reason;
       $("resEfficiency").textContent = efficiency;
       $("resTip").textContent = tip;
-      $("resPrompt").textContent = prompt;
+      setResPromptValue(prompt);
       $("openAiLink").href = p.url;
       $("openAiLink").dataset.toolId = primaryId;
-      $("openAiLink").dataset.prompt = prompt;
+
+      if (!skipHistory) {
+        saveHistoryItem({
+          query: $("goalInput").value.trim(),
+          mode,
+          modeLabel,
+          primaryId,
+          primaryName: p.name.split(" (")[0],
+          alts,
+          reason,
+          efficiency,
+          tip,
+          prompt
+        });
+      }
 
       const altIds = (Array.isArray(alts) && alts.length ? alts : [altId])
         .filter((id) => id && id !== primaryId && TOOLS[id])
@@ -965,10 +1045,21 @@
             $("resReason").textContent = parsed.reason || "";
             $("resEfficiency").textContent = parsed.efficiency || "";
             $("resTip").textContent = parsed.tip || "";
-            $("resPrompt").textContent = parsed.prompt || q;
+            setResPromptValue(parsed.prompt || q);
             $("openAiLink").href = "#";
             $("openAiLink").dataset.toolId = "";
-            $("openAiLink").dataset.prompt = parsed.prompt || q;
+            saveHistoryItem({
+              query: q,
+              mode: "ai",
+              modeLabel: badgeLabel,
+              primaryId: "custom",
+              primaryName: parsed.primaryName,
+              alts: parsed.alts,
+              reason: parsed.reason || "",
+              efficiency: parsed.efficiency || "",
+              tip: parsed.tip || "",
+              prompt: parsed.prompt || q
+            });
             const altIds = (Array.isArray(parsed.alts) && parsed.alts.length ? parsed.alts : [parsed.altId || "gemini", "perplexity", "claude"])
               .filter((id) => id && TOOLS[id])
               .filter((id, i, arr) => arr.indexOf(id) === i)
@@ -1062,7 +1153,6 @@
     } catch {}
     $("openSettings").addEventListener("click", openSettingsModal);
     $("headerReloadBtn").addEventListener("click", forceReloadApp);
-    $("forceReloadRouter").addEventListener("click", forceReloadApp);
     $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettings").addEventListener("click", () => {
       const s = getSavedSettings();
@@ -1088,7 +1178,7 @@
       const btn = e.target.closest(".alt-btn");
       if (!btn) return;
       const altId = btn.dataset.altId;
-      const txt = $("resPrompt").textContent;
+      const txt = $("resPrompt").value;
       await copyText(txt);
       const t = TOOLS[altId];
       if (!t) return;
@@ -1096,13 +1186,13 @@
       openToolSmart(altId);
     });
     $("copyPromptBtn").addEventListener("click", async () => {
-      await copyText($("resPrompt").textContent);
+      await copyText($("resPrompt").value);
       showToast("프롬프트를 복사했어요");
     });
     $("openAiLink").addEventListener("click", (e) => {
       e.preventDefault();
       const toolId = e.currentTarget.dataset.toolId || "";
-      const txt = e.currentTarget.dataset.prompt || $("resPrompt").textContent;
+      const txt = $("resPrompt").value;
       copyText(txt);
       if (!toolId || !TOOLS[toolId]) {
         showToast("복사 완료! 해당 AI 앱을 열어 붙여넣으세요");
@@ -1112,14 +1202,70 @@
       openToolSmart(toolId);
     });
 
+    $("pasteGoalBtn").addEventListener("click", async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (!txt) { showToast("클립보드가 비어 있어요"); return; }
+        $("goalInput").value = txt;
+        localStorage.setItem(DRAFT_KEY, txt);
+        checkPrivacyWarning(txt);
+        showToast("붙여넣었어요");
+      } catch {
+        $("goalInput").focus();
+        showToast("입력창을 꾹 눌러 붙여넣기 해주세요");
+      }
+    });
+    $("clearGoalBtn").addEventListener("click", () => {
+      $("goalInput").value = "";
+      localStorage.removeItem(DRAFT_KEY);
+      checkPrivacyWarning("");
+      $("goalInput").focus();
+    });
+    $("historyList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-hist-idx]");
+      if (!btn) return;
+      const item = getHistoryList()[Number(btn.dataset.histIdx)];
+      if (!item) return;
+      $("goalInput").value = item.query;
+      localStorage.setItem(DRAFT_KEY, item.query);
+      checkPrivacyWarning(item.query);
+      if (item.primaryId === "custom") {
+        $("modeBadge").textContent = item.modeLabel || "🧠 AI 정밀 분석";
+        $("modeBadge").className = "badge badge-ai";
+        $("resPrimary").textContent = item.primaryName;
+        $("resQuota").textContent = "내 추가 AI";
+        $("resReason").textContent = item.reason || "";
+        $("resEfficiency").textContent = item.efficiency || "";
+        $("resTip").textContent = item.tip || "";
+        setResPromptValue(item.prompt || item.query);
+        $("openAiLink").href = "#";
+        $("openAiLink").dataset.toolId = "";
+        $("resultCard").classList.remove("hidden");
+        $("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else {
+        renderResult({ ...item, skipHistory: true });
+      }
+    });
+    $("clearHistoryBtn").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+      showToast("기록을 비웠어요");
+    });
+
     const DRAFT_KEY = "ai_router_draft_v1";
     const savedDraft = localStorage.getItem(DRAFT_KEY);
-    if (savedDraft) $("goalInput").value = savedDraft;
+    if (savedDraft) {
+      $("goalInput").value = savedDraft;
+      checkPrivacyWarning(savedDraft);
+    }
     $("goalInput").addEventListener("input", () => {
-      localStorage.setItem(DRAFT_KEY, $("goalInput").value);
+      const v = $("goalInput").value;
+      localStorage.setItem(DRAFT_KEY, v);
+      checkPrivacyWarning(v);
     });
 
     renderDirectory();
+    renderHistory();
   </script>
 </body>
 </html>
