@@ -891,6 +891,8 @@
       $("modelInput").value = s.models[p] || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
     });
     function forceReloadApp() {
+      localStorage.removeItem(DRAFT_KEY);
+      if ($("goalInput")) $("goalInput").value = "";
       const u = new URL(location.href);
       u.searchParams.set("v", String(Date.now()));
       location.replace(u.toString());
