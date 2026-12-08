@@ -701,6 +701,33 @@
       localStorage.setItem(TOOL_ORDER_KEY, JSON.stringify(ids));
     }
 
+    const TOOL_LOGOS = {
+      gemini: { domain: "gemini.google.com", emoji: "✨" },
+      pickle: { custom: "ㅍ", bg: "#7dd3fc", fg: "#0f172a" },
+      chatgpt: { domain: "chatgpt.com", emoji: "💬" },
+      claude: { domain: "claude.ai", emoji: "🟠" },
+      perplexity: { domain: "www.perplexity.ai", emoji: "🔎" },
+      grok: { domain: "grok.com", emoji: "𝕏" },
+      keyring: { domain: "keyring.ai", emoji: "🔑" },
+      chatbox: { domain: "chatboxai.app", emoji: "📦" },
+      clovanote: { domain: "clovanote.naver.com", emoji: "🎙️" },
+      notebooklm: { domain: "notebooklm.google.com", emoji: "📓" },
+      genspark: { domain: "www.genspark.ai", emoji: "⚡" },
+      aistudio: { domain: "aistudio.google.com", emoji: "🧪" },
+      gemini_free: { domain: "gemini.google.com", emoji: "✨" },
+      shallot: { domain: "shallot.chat", emoji: "🧅" }
+    };
+
+    function getToolLogoHtml(id) {
+      const l = TOOL_LOGOS[id];
+      if (!l) return "";
+      if (l.custom) {
+        return `<span style="width:20px;height:20px;border-radius:6px;background:${l.bg};color:${l.fg};display:inline-grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0;">${l.custom}</span>`;
+      }
+      const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(l.domain)}&sz=64`;
+      return `<img src="${src}" alt="" width="20" height="20" loading="lazy" style="width:20px;height:20px;border-radius:6px;object-fit:cover;flex-shrink:0;background:#fff;" onerror="this.outerHTML='<span style=&quot;width:20px;height:20px;display:inline-grid;place-items:center;font-size:14px;flex-shrink:0;&quot;>${l.emoji}</span>'" />`;
+    }
+
     function renderDirectory() {
       const box = $("toolDirectory");
       const ids = getOrderedToolIds();
@@ -708,7 +735,7 @@
         const t = TOOLS[id];
         return `
         <button type="button" class="tool-mini" data-tool-id="${id}" style="text-align:left;cursor:pointer;font-family:inherit;">
-          <strong>${t.name.split(" (")[0]}</strong>
+          <strong style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">${getToolLogoHtml(id)}<span style="font-size:13.5px;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.name.split(" (")[0]}</span></strong>
           <span>${t.role}</span>
         </button>`;
       }).join("");
