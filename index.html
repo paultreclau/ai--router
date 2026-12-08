@@ -35,6 +35,13 @@
       padding: env(safe-area-inset-top) 14px calc(28px + env(safe-area-inset-bottom));
     }
     .wrap { max-width: 560px; margin: 0 auto; padding-top: 12px; }
+    @keyframes reloadFlash {
+      0% { opacity: 0.25; }
+      45% { opacity: 1; }
+      70% { opacity: 0.45; }
+      100% { opacity: 1; }
+    }
+    .wrap.reloaded { animation: reloadFlash 0.55s ease; }
     header {
       display: flex;
       align-items: center;
@@ -1009,10 +1016,19 @@
     function forceReloadApp() {
       localStorage.removeItem(DRAFT_KEY);
       if ($("goalInput")) $("goalInput").value = "";
+      try { sessionStorage.setItem("ai_router_reloaded", "1"); } catch {}
       const u = new URL(location.href);
       u.searchParams.set("v", String(Date.now()));
       location.replace(u.toString());
     }
+    try {
+      if (sessionStorage.getItem("ai_router_reloaded") === "1") {
+        sessionStorage.removeItem("ai_router_reloaded");
+        const wrap = document.querySelector(".wrap");
+        if (wrap) wrap.classList.add("reloaded");
+        setTimeout(() => showToast("🔄 새로고침 완료"), 120);
+      }
+    } catch {}
     $("openSettings").addEventListener("click", openSettingsModal);
     $("headerReloadBtn").addEventListener("click", forceReloadApp);
     $("forceReloadRouter").addEventListener("click", forceReloadApp);
