@@ -322,7 +322,12 @@
     <h3 style="margin:0 0 12px;font-size:17px;">⚙️ 실시간 AI 정밀 분석 설정</h3>
     <p class="hint" style="margin:0 0 12px;">API 키는 이 아이폰 브라우저(localStorage)에만 저장되며 외부 서버나 GitHub에 전송되지 않습니다.</p>
     <div class="field">
-      <label for="providerSelect">연결 방식</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input type="checkbox" id="autoApiChk" checked /> 자동 실행 (Gemini 우선 → 오류 시 One AI 전환)
+      </label>
+    </div>
+    <div class="field">
+      <label for="providerSelect">연결 방식 (수동 선택 / 키 편집)</label>
       <select id="providerSelect">
         <option value="oneai">One AI (OpenAI 호환 · 하루 무료 100회)</option>
         <option value="gemini">Google AI Studio (Gemini 무료 티어)</option>
@@ -761,11 +766,11 @@
       });
     })();
 
-    function renderResult({ mode, primaryId, alts, altId, reason, efficiency, tip, prompt }) {
+    function renderResult({ mode, modeLabel, primaryId, alts, altId, reason, efficiency, tip, prompt }) {
       const p = TOOLS[primaryId] || TOOLS.chatgpt;
       const badge = $("modeBadge");
       badge.className = mode === "ai" ? "badge badge-ai" : "badge badge-rule";
-      badge.textContent = mode === "ai" ? "🧠 AI 정밀 분석" : "⚡ 0초 규칙 추천";
+      badge.textContent = mode === "ai" ? (modeLabel || "🧠 AI 정밀 분석") : "⚡ 0초 규칙 추천";
 
       $("resPrimary").textContent = p.name;
       $("resQuota").textContent = p.quota;
@@ -845,10 +850,25 @@
       if (!q) { showToast("먼저 할 일을 입력해 주세요"); return; }
 
       const saved = getSavedSettings();
-      const prov = saved.provider || "oneai";
-      const activeKey = (saved.keys && saved.keys[prov]) || saved.apiKey || "";
-      const activeModel = (saved.models && saved.models[prov]) || saved.model || "";
-      if (!activeKey) {
+      const candidates = [];
+      if (saved.autoApi) {
+        if (saved.keys && saved.keys.gemini) {
+          candidates.push({ prov: "gemini", key: saved.keys.gemini, model: saved.models?.gemini || "gemini-2.5-flash", label: "Gemini" });
+        }
+        if (saved.keys && saved.keys.oneai) {
+          candidates.push({ prov: "oneai", key: saved.keys.oneai, model: saved.models?.oneai || "qwen3.8-27b-uncensored:free", label: "One AI" });
+        }
+      } else {
+        const p = saved.provider || "gemini";
+        const k = (saved.keys && saved.keys[p]) || saved.apiKey || "";
+        const m = (saved.models && saved.models[p]) || saved.model || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+        if (k) candidates.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
+      }
+      if (!candidates.length && saved.apiKey) {
+        const fp = saved.provider || "oneai";
+        candidates.push({ prov: fp, key: saved.apiKey, model: saved.model || "", label: fp === "gemini" ? "Gemini" : "One AI" });
+      }
+      if (!candidates.length) {
         showToast("먼저 ⚙️ AI 설정에서 API 키를 저장해 주세요");
         openSettingsModal();
         return;
@@ -892,86 +912,96 @@
 반드시 아래 JSON 형식으로만 답하라 (마크다운 코드블록 없이 순수 JSON):
 {"primaryId":"id(추가AI면 custom)","primaryName":"선택한 AI 이름","alts":["대안id1","대안id2","대안id3"],"reason":"한 줄 이유","efficiency":"한도 효율 분석","tip":"주의점/팁","prompt":"선택한 AI에 바로 붙여넣을 정교하고 효율적인 최적 프롬프트"}`;
 
-      try {
-        let rawText = "";
-        if (prov === "gemini") {
-          const model = activeModel || "gemini-2.5-flash";
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(activeKey)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
-              generationConfig: { temperature: 0.15 }
-            })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        } else {
-          const model = activeModel || "qwen3.8-27b-uncensored:free";
-          const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${activeKey}`
-            },
-            body: JSON.stringify({
-              model,
-              temperature: 0.15,
-              messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: q }
-              ]
-            })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          rawText = data?.choices?.[0]?.message?.content || "";
-        }
+      let lastErr = null;
+      let success = false;
+      for (let idx = 0; idx < candidates.length; idx++) {
+        const cand = candidates[idx];
+        try {
+          let rawText = "";
+          if (cand.prov === "gemini") {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
+                generationConfig: { temperature: 0.15 }
+              })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          } else {
+            const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${cand.key}`
+              },
+              body: JSON.stringify({
+                model: cand.model,
+                temperature: 0.15,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: q }
+                ]
+              })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            rawText = data?.choices?.[0]?.message?.content || "";
+          }
 
-        const cleanedText = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
-        const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) throw new Error("JSON 파싱 실패");
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.primaryId === "custom" && parsed.primaryName) {
-          $("modeBadge").textContent = "🧠 AI 정밀 분석";
-          $("modeBadge").className = "badge badge-ai";
-          $("resPrimary").textContent = parsed.primaryName;
-          $("resQuota").textContent = "내 추가 AI";
-          $("resReason").textContent = parsed.reason || "";
-          $("resEfficiency").textContent = parsed.efficiency || "";
-          $("resTip").textContent = parsed.tip || "";
-          $("resPrompt").textContent = parsed.prompt || q;
-          $("openAiLink").href = "#";
-          $("openAiLink").dataset.toolId = "";
-          $("openAiLink").dataset.prompt = parsed.prompt || q;
-          const altIds = (Array.isArray(parsed.alts) && parsed.alts.length ? parsed.alts : [parsed.altId || "gemini", "perplexity", "claude"])
-            .filter((id) => id && TOOLS[id])
-            .filter((id, idx, arr) => arr.indexOf(id) === idx)
-            .slice(0, 3);
-          $("resAlts").innerHTML = altIds.map((id) => {
-            const t = TOOLS[id];
-            return `<button type="button" class="alt-btn" data-alt-id="${id}">🚀 ${t.name.split(" (")[0]}</button>`;
-          }).join("");
-          $("resultCard").classList.remove("hidden");
-        } else {
-          renderResult({
-            mode: "ai",
-            primaryId: TOOLS[parsed.primaryId] ? parsed.primaryId : "gemini",
-            alts: Array.isArray(parsed.alts) ? parsed.alts : [parsed.altId || "chatgpt", "perplexity", "claude"],
-            reason: parsed.reason || "목적에 맞는 최적 모델로 배분했습니다.",
-            efficiency: parsed.efficiency || "한도와 성능을 함께 고려한 추천입니다.",
-            tip: parsed.tip || "민감한 개인정보는 가리고 입력하세요.",
-            prompt: parsed.prompt || q
-          });
+          const cleanedText = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
+          const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
+          if (!jsonMatch) throw new Error("JSON 파싱 실패");
+          const parsed = JSON.parse(jsonMatch[0]);
+          const badgeLabel = idx > 0 ? `🧠 AI 정밀 분석 · ${cand.label} 자동전환` : `🧠 AI 정밀 분석 · ${cand.label}`;
+
+          if (parsed.primaryId === "custom" && parsed.primaryName) {
+            $("modeBadge").textContent = badgeLabel;
+            $("modeBadge").className = "badge badge-ai";
+            $("resPrimary").textContent = parsed.primaryName;
+            $("resQuota").textContent = "내 추가 AI";
+            $("resReason").textContent = parsed.reason || "";
+            $("resEfficiency").textContent = parsed.efficiency || "";
+            $("resTip").textContent = parsed.tip || "";
+            $("resPrompt").textContent = parsed.prompt || q;
+            $("openAiLink").href = "#";
+            $("openAiLink").dataset.toolId = "";
+            $("openAiLink").dataset.prompt = parsed.prompt || q;
+            const altIds = (Array.isArray(parsed.alts) && parsed.alts.length ? parsed.alts : [parsed.altId || "gemini", "perplexity", "claude"])
+              .filter((id) => id && TOOLS[id])
+              .filter((id, i, arr) => arr.indexOf(id) === i)
+              .slice(0, 3);
+            $("resAlts").innerHTML = altIds.map((id) => {
+              const t = TOOLS[id];
+              return `<button type="button" class="alt-btn" data-alt-id="${id}">🚀 ${t.name.split(" (")[0]}</button>`;
+            }).join("");
+            $("resultCard").classList.remove("hidden");
+          } else {
+            renderResult({
+              mode: "ai",
+              modeLabel: badgeLabel,
+              primaryId: TOOLS[parsed.primaryId] ? parsed.primaryId : "gemini",
+              alts: Array.isArray(parsed.alts) ? parsed.alts : [parsed.altId || "chatgpt", "perplexity", "claude"],
+              reason: parsed.reason || "목적에 맞는 최적 모델로 배분했습니다.",
+              efficiency: parsed.efficiency || "한도와 성능을 함께 고려한 추천입니다.",
+              tip: parsed.tip || "민감한 개인정보는 가리고 입력하세요.",
+              prompt: parsed.prompt || q
+            });
+          }
+          success = true;
+          break;
+        } catch (err) {
+          lastErr = err;
         }
-      } catch (err) {
-        showToast(`AI 분석 실패(${err.message}) · 규칙 추천으로 전환`);
-        runRuleEngine(q);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "🧠 AI 정밀 분석 (추천)";
       }
+      if (!success) {
+        showToast(`AI 분석 실패(${lastErr?.message || "오류"}) · 규칙 추천으로 전환`);
+        runRuleEngine(q);
+      }
+      btn.disabled = false;
+      btn.textContent = "🧠 AI 정밀 분석 (추천)";
     }
 
     async function copyText(text) {
@@ -996,10 +1026,11 @@
       const models = Object.assign({}, saved.models || {});
       if (saved.apiKey && !keys[prov]) keys[prov] = saved.apiKey;
       if (saved.model && !models[prov]) models[prov] = saved.model;
-      return { provider: prov, keys, models, extraAi: saved.extraAi || "" };
+      return { provider: prov, autoApi: saved.autoApi !== false, keys, models, extraAi: saved.extraAi || "" };
     }
     function openSettingsModal() {
       const s = getSavedSettings();
+      if ($("autoApiChk")) $("autoApiChk").checked = s.autoApi;
       $("providerSelect").value = s.provider;
       $("apiKeyInput").value = s.keys[s.provider] || "";
       $("modelInput").value = s.models[s.provider] || (s.provider === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
@@ -1040,6 +1071,7 @@
       s.models[p] = $("modelInput").value.trim();
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         provider: p,
+        autoApi: $("autoApiChk") ? $("autoApiChk").checked : true,
         apiKey: s.keys[p],
         model: s.models[p],
         keys: s.keys,
