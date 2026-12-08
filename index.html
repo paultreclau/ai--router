@@ -199,6 +199,19 @@
       text-decoration: none;
       color: inherit;
       display: block;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .tool-mini.dragging {
+      opacity: 0.94;
+      transform: scale(1.04);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+      border-color: #2563eb;
+      background: #eff6ff;
+      z-index: 10;
+      position: relative;
     }
     .tool-mini strong { font-size: 13.5px; display: block; margin-bottom: 2px; }
     .tool-mini span { font-size: 11.5px; color: var(--muted); display: block; }
@@ -290,7 +303,10 @@
     </section>
 
     <section class="card">
-      <div style="font-size:13.5px;font-weight:700;margin-bottom:9px;">보유 AI 빠른 열기 (14종)</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+        <span style="font-size:13.5px;font-weight:700;">보유 AI 빠른 열기 (14종)</span>
+        <span style="font-size:11px;color:var(--muted);">꾹 눌러서 순서 이동</span>
+      </div>
       <div class="grid-tools" id="toolDirectory"></div>
     </section>
   </div>
@@ -602,15 +618,141 @@
       }
     }
 
+    const TOOL_ORDER_KEY = "ai_router_tool_order_v1";
+
+    function getOrderedToolIds() {
+      const allIds = Object.keys(TOOLS);
+      try {
+        const saved = JSON.parse(localStorage.getItem(TOOL_ORDER_KEY) || "[]");
+        if (Array.isArray(saved) && saved.length) {
+          const valid = saved.filter((id) => TOOLS[id]);
+          const missing = allIds.filter((id) => !valid.includes(id));
+          return [...valid, ...missing];
+        }
+      } catch {}
+      return allIds;
+    }
+
+    function saveToolOrder() {
+      const ids = Array.from($("toolDirectory").querySelectorAll(".tool-mini"))
+        .map((el) => el.dataset.toolId)
+        .filter((id) => TOOLS[id]);
+      localStorage.setItem(TOOL_ORDER_KEY, JSON.stringify(ids));
+    }
+
     function renderDirectory() {
       const box = $("toolDirectory");
-      box.innerHTML = Object.entries(TOOLS).map(([id, t]) => `
-        <button type="button" class="tool-mini" style="text-align:left;cursor:pointer;font-family:inherit;" onclick="openToolSmart('${id}')">
+      const ids = getOrderedToolIds();
+      box.innerHTML = ids.map((id) => {
+        const t = TOOLS[id];
+        return `
+        <button type="button" class="tool-mini" data-tool-id="${id}" style="text-align:left;cursor:pointer;font-family:inherit;">
           <strong>${t.name.split(" (")[0]}</strong>
           <span>${t.role}</span>
-        </button>
-      `).join("");
+        </button>`;
+      }).join("");
     }
+
+    (function initToolDirectoryDrag() {
+      const box = $("toolDirectory");
+      let holdTimer = null;
+      let dragBtn = null;
+      let dragStarted = false;
+      let orderChanged = false;
+      let suppressClick = false;
+      let startX = 0;
+      let startY = 0;
+
+      function startHold(btn, x, y) {
+        clearTimeout(holdTimer);
+        dragBtn = btn;
+        dragStarted = false;
+        orderChanged = false;
+        startX = x;
+        startY = y;
+        holdTimer = setTimeout(() => {
+          if (!dragBtn) return;
+          dragStarted = true;
+          suppressClick = true;
+          dragBtn.classList.add("dragging");
+          if (navigator.vibrate) navigator.vibrate(15);
+        }, 220);
+      }
+
+      function moveDrag(x, y, e) {
+        if (!dragBtn) return;
+        if (!dragStarted) {
+          if (Math.hypot(x - startX, y - startY) > 8) {
+            clearTimeout(holdTimer);
+            dragBtn = null;
+          }
+          return;
+        }
+        if (e && e.cancelable) e.preventDefault();
+        const under = document.elementFromPoint(x, y)?.closest(".tool-mini");
+        if (!under || under === dragBtn || under.parentElement !== box) return;
+        const children = Array.from(box.children);
+        const fromIdx = children.indexOf(dragBtn);
+        const toIdx = children.indexOf(under);
+        if (fromIdx < 0 || toIdx < 0) return;
+        if (fromIdx < toIdx) {
+          box.insertBefore(dragBtn, under.nextSibling);
+        } else {
+          box.insertBefore(dragBtn, under);
+        }
+        orderChanged = true;
+      }
+
+      function endDrag() {
+        clearTimeout(holdTimer);
+        if (dragBtn) dragBtn.classList.remove("dragging");
+        if (dragStarted && orderChanged) {
+          saveToolOrder();
+          showToast("순서를 저장했어요");
+        }
+        dragBtn = null;
+        dragStarted = false;
+        orderChanged = false;
+        setTimeout(() => { suppressClick = false; }, 80);
+      }
+
+      box.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        const btn = e.target.closest(".tool-mini");
+        if (!btn) return;
+        startHold(btn, e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      box.addEventListener("touchmove", (e) => {
+        if (!e.touches.length) return;
+        moveDrag(e.touches[0].clientX, e.touches[0].clientY, e);
+      }, { passive: false });
+      box.addEventListener("touchend", endDrag);
+      box.addEventListener("touchcancel", endDrag);
+
+      box.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        const btn = e.target.closest(".tool-mini");
+        if (!btn) return;
+        startHold(btn, e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!dragBtn) return;
+        moveDrag(e.clientX, e.clientY, e);
+      });
+      window.addEventListener("mouseup", () => {
+        if (dragBtn) endDrag();
+      });
+
+      box.addEventListener("click", (e) => {
+        if (suppressClick) {
+          e.preventDefault();
+          suppressClick = false;
+          return;
+        }
+        const btn = e.target.closest(".tool-mini");
+        if (btn && btn.dataset.toolId) openToolSmart(btn.dataset.toolId);
+      });
+    })();
 
     function renderResult({ mode, primaryId, alts, altId, reason, efficiency, tip, prompt }) {
       const p = TOOLS[primaryId] || TOOLS.chatgpt;
