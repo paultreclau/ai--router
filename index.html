@@ -396,7 +396,7 @@
         efficiency: "단순 질문은 다른 무료 AI로 넘기고, 실제 실행이 필요할 때만 피클을 쓰면 사용량을 크게 아낄 수 있어요.",
         tip: "구체적인 대상과 원하는 결과(예: 시간·조건)를 한 번에 적으면 왕복 횟수가 줄어듭니다.",
         alt: "claude",
-        makePrompt: (q) => `다음 작업을 처리해 줘.\n- 목표: ${q}\n- 진행 전 확인이 필요한 사항이 있으면 핵심 선택지만 짧게 알려줘.`
+        makePrompt: (q) => `[실행 요청]\n목표: ${q}\n조건:\n- 대상·기한·변경 범위를 먼저 확인하고, 결제·삭제·외부 발송 전에는 반드시 최종 확인을 받아줘.\n- 완료 후에는 '결과 요약 → 확인된 근거 → 남은 할 일' 순서로 짧게 보고해줘.`
       },
       {
         id: "gemini",
@@ -405,7 +405,7 @@
         efficiency: "무료 클로드/GPT는 긴 파일을 넣으면 금방 한도에 걸리므로, 제미나이 플러스를 쓰는 게 가장 경제적입니다.",
         tip: "민감한 개인정보(실명·주소·계좌)는 가리고 핵심 본문만 넣는 편이 안전합니다.",
         alt: "claude",
-        makePrompt: (q) => `다음 요청을 핵심 구조 위주로 정리해 줘.\n- 목적: ${q}\n- 출력 형식: 1) 한 줄 결론 2) 핵심 포인트 3~5개 3) 바로 할 일`
+        makePrompt: (q) => `요청: ${q}\n\n[작성 기준]\n- 서론·인사말 없이 바로 본론으로 답해줘.\n- 빠진 조건이 있다면 임의로 추측하지 말고 전제 조건을 1줄로 명시한 뒤 진행해줘.\n- 출력 형식: 1) 한 줄 핵심 결론 2) 항목별 정리(핵심 3~5개) 3) 바로 실행할 다음 단계`
       },
       {
         id: "grok",
@@ -414,7 +414,7 @@
         efficiency: "무료 한도 내에서 실시간 소셜 반응만 딱 확인하고, 공식 팩트는 퍼플렉시티로 교차 확인하면 좋습니다.",
         tip: "기간(최근 24시간/이번 주)을 같이 적어 주면 오래된 글을 섞지 않습니다.",
         alt: "perplexity",
-        makePrompt: (q) => `최근 X(트위터)와 실시간 반응 기준으로 정리해 줘.\n- 주제: ${q}\n- 긍정/부정 반응과 핵심 쟁점을 출처와 함께 요약해 줘.`
+        makePrompt: (q) => `주제: ${q}\n\n[X 실시간 반응 정리 기준]\n- 기준 시점: 최근 7일 이내 실시간 게시물 우선\n- 긍정 반응 / 부정·우려 반응 / 핵심 쟁점 3가지로 나눠 정리\n- 확인되지 않은 루머나 홍보성 글은 구분해 표시하고, 대표 출처·계정 맥락을 함께 적어줘.`
       },
       {
         id: "perplexity",
@@ -423,7 +423,7 @@
         efficiency: "다른 챗봇의 무료 한도를 쓰지 않고, 공식 사이트와 근거 링크까지 한 번에 확보할 수 있습니다.",
         tip: "한국 최신 기준이 필요하면 '한국 기준, 공식 사이트 링크 포함'을 덧붙이세요.",
         alt: "keyring",
-        makePrompt: (q) => `${q}\n\n한국 최신 기준과 공식 출처·바로 접속 가능한 사이트 링크를 함께 정리해 줘. 확인되지 않은 곳은 빼거나 추정이라고 표시해 줘.`
+        makePrompt: (q) => `조사 주제: ${q}\n\n[검색 및 출력 조건]\n- 한국 최신 공식 기준만 반영하고, 오래된 규정이나 추측은 제외할 것\n- 각 항목마다 [이름 | 핵심 조건/특징 | 바로 접속 가능한 공식 URL] 형식으로 정리\n- 불확실하거나 확인 불가한 항목은 지어내지 말고 '확인 불가'로 명시할 것`
       },
       {
         id: "keyring",
@@ -432,7 +432,7 @@
         efficiency: "키링 무료 한도는 극도로 제한돼 있으므로, 정말 살 품목이 정해졌을 때만 1회 호출로 아껴 쓰세요.",
         tip: "결과만 받아서 실제 결제·저장은 피클(메인)에게 맡기세요.",
         alt: "perplexity",
-        makePrompt: (q) => `[주의: 개인정보·실명·상세주소·계정 없이 공개 조건으로만 검색]\n${q}\n쿠폰·배송비·카드할인을 포함한 실결제 최저가 기준으로 상위 3곳만 비교해 줘.`
+        makePrompt: (q) => `[주의: 개인정보·실명·상세주소·계정 없이 공개 조건으로만 검색]\n품목/조건: ${q}\n\n[비교 기준]\n- 상품가 + 배송비 + 누구나 적용 가능한 공개 쿠폰/카드할인을 합산한 실결제액 기준\n- 품절·해외직구 지연·별도 유료멤버십 전용 상품은 구분 표시\n- 상위 3곳만 [판매처 | 실결제 예상가 | 배송/조건 | 링크] 표로 정리해줘.`
       },
       {
         id: "claude",
@@ -441,7 +441,7 @@
         efficiency: "무료 클로드는 긴 대화를 이어가면 한도가 빨리 차므로, 한 번에 맥락을 모아서 새 대화로 묻는 게 좋습니다.",
         tip: "코드나 긴 초안 수정이 반복될 땐 제미나이 플러스로 넘겨 이어가세요.",
         alt: "gemini",
-        makePrompt: (q) => `목적: ${q}\n불필요한 서론 없이 논리적 구조와 바로 쓸 수 있는 결과물 중심으로 작성해 줘.`
+        makePrompt: (q) => `목적: ${q}\n\n[작업 지침]\n- 서론·감상 없이 논리 구조와 바로 쓸 수 있는 완성 결과물만 제시\n- 코드·설계 작업이면 기존 동작을 깨지 않는 범위, 예외 처리, 주의할 엣지 케이스를 함께 짚어줘.`
       },
       {
         id: "chatbox",
@@ -450,7 +450,7 @@
         efficiency: "One AI 무료 한도는 1일 100회(무검열 모델은 1회당 3회 차감 → 약 33회)입니다.",
         tip: "비공식 제3자 게이트웨이이므로 개인정보·계정 정보는 절대 입력하지 마세요.",
         alt: "grok",
-        makePrompt: (q) => `${q}\n형식에 얽매이지 말고 다양한 관점의 아이디어를 구체적으로 제안해 줘.`
+        makePrompt: (q) => `주제: ${q}\n\n[아이디어 전개 기준]\n- 상투적인 일반론은 빼고 서로 다른 관점의 구체적 안 5가지를 제시\n- 각 안마다 [핵심 발상 | 장점 | 현실적 리스크]를 짧게 붙여줘.`
       },
       {
         id: "chatgpt",
@@ -459,7 +459,7 @@
         efficiency: "가벼운 텍스트 작업은 유료 플러스나 피클 한도를 쓰지 않고 무료 GPT로 처리하는 게 최선입니다.",
         tip: "원하는 톤(예: 정중하게, 짧고 핵심만)을 1줄 추가하면 한 번에 원하는 문구가 나옵니다.",
         alt: "claude",
-        makePrompt: (q) => `${q}\n군더더기 없이 자연스럽고 읽기 편한 한국어로 바로 복붙할 수 있게 써 줘.`
+        makePrompt: (q) => `요청: ${q}\n\n[문구 조건]\n- 불필요한 미사여구 없이 자연스럽고 읽기 편한 한국어\n- 바로 복사해 붙여넣을 수 있는 완성본 형태로만 출력 (필요 시 톤 차이로 2가지 버전 제시)`
       }
     ];
 
@@ -514,9 +514,20 @@
       $("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
+    function getStyleSuffix() {
+      const fmtSum = $("fmtSummaryChk")?.checked;
+      const fmtCode = $("fmtCodeChk")?.checked;
+      return [
+        fmtSum ? "답변은 '결론 → 근거 3줄 요약 → 다음 액션' 순서로 짧게." : "",
+        fmtCode ? "설명 없이 바로 복붙 가능한 코드만 출력." : ""
+      ].filter(Boolean).join(" ");
+    }
+
     function runRuleEngine(query) {
       const q = query.trim();
       if (!q) { showToast("먼저 목적을 입력해 주세요"); return; }
+      const styleSuffix = getStyleSuffix();
+      const appendStyle = (p) => styleSuffix ? `${p}\n- 출력 형식 추가: ${styleSuffix}` : p;
       const matched = RULES.find((r) => r.match.test(q));
       if (matched) {
         renderResult({
@@ -526,7 +537,7 @@
           reason: matched.reason,
           efficiency: matched.efficiency,
           tip: matched.tip,
-          prompt: matched.makePrompt(q)
+          prompt: appendStyle(matched.makePrompt(q))
         });
       } else {
         renderResult({
@@ -536,7 +547,7 @@
           reason: "일반적인 질문·초안·정리는 무료 ChatGPT로 가볍게 시작하고, 길어지면 제미나이 플러스로 넘기는 게 효율적입니다.",
           efficiency: "피클·키링 한도를 아끼고 무료 티어로 해결할 수 있어요. 더 정확한 배분이 필요하면 'AI 정밀 분석'을 눌러보세요.",
           tip: "검색 근거가 필요하면 퍼플렉시티, 실시간 반응이면 그록을 선택하세요.",
-          prompt: `${q}\n핵심만 명확하게 정리해 줘.`
+          prompt: appendStyle(`요청: ${q}\n\n[출력 기준]\n- 불필요한 서론 없이 핵심 결론부터 명확히 정리\n- 비교나 선택이 필요하면 핵심 기준 3가지와 추천안을 함께 제시`)
         });
       }
     }
@@ -545,12 +556,7 @@
       const rawQ = query.trim();
       if (!rawQ) { showToast("먼저 할 일을 입력해 주세요"); return; }
       const savePickle = $("savePickleChk")?.checked;
-      const fmtSum = $("fmtSummaryChk")?.checked;
-      const fmtCode = $("fmtCodeChk")?.checked;
-      const styleSuffix = [
-        fmtSum ? "답변은 '결론 → 근거 3줄 요약 → 다음 액션' 순서로 짧게." : "",
-        fmtCode ? "설명 없이 복붙 가능한 코드만 출력해줘." : ""
-      ].filter(Boolean).join(" ");
+      const styleSuffix = getStyleSuffix();
       const q = rawQ + (styleSuffix ? `\n[출력 조건: ${styleSuffix}]` : "");
 
       const saved = getSavedSettings();
@@ -568,10 +574,11 @@
       btn.textContent = "⏳ 분석 중...";
 
       const extraAi = (saved.extraAi || "").trim();
-      const systemPrompt = `너는 사용자의 AI 업무 분배 전문가다. 아래 보유 AI(및 사용자 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안을 고르고 JSON만 반환하라.
+      const systemPrompt = `너는 AI 업무 분배 및 프롬프트 엔지니어링 전문가다. 사용자의 요청을 분석해 보유 AI(및 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안을 고르고, 선택한 AI가 한 번의 응답으로 최상의 결과를 내도록 정교하고 토큰 효율적인 프롬프트를 설계해 JSON만 반환하라.
+
 기본 분업 원칙:
-- 피클(pickle): 메인 비서. 계정/로그인/캘린더/파일/웹앱 배포/개인정보가 필요한 작업. 단, 일일 한도를 아껴야 하므로 일반 초안/요약/기획은 제미나이 플러스나 다른 AI로 보낸다.${savePickle ? "\n- [중요: 현재 '피클 한도 절약 모드' ON! 피클 전용 실행(캘린더/메일/계정/배포)이 아니면 피클 대신 제미나이 플러스 또는 One AI/챗지피티로 우회 추천하라.]" : ""}
-- 키링(keyring): 서브 정찰병(개인정보 최소화). 실명·주소·계정 없이 할 수 있는 공개 최저가 비교, 맛집/전시/숙소 탐색, 단발성 웹 정찰만 맡긴다. 키링을 고르면 프롬프트 맨 앞에 반드시 "[주의: 개인정보·실명·상세주소·계정 없이 공개 조건으로만 검색]"을 넣고, 팁에 "결과만 받아 실제 결제·저장은 피클에게 맡기세요"를 적어라.
+- 피클(pickle): 메인 비서. 계정/로그인/캘린더/메일/파일/웹앱 배포/개인정보가 필요한 실제 실행 작업. 일반 초안/요약/기획은 제미나이 플러스나 다른 AI로 보낸다.${savePickle ? "\n- [중요: 현재 '피클 한도 절약 모드' ON! 피클 전용 실행(캘린더/메일/계정/배포)이 아니면 피클 대신 제미나이 플러스 또는 One AI/챗지피티로 우회 추천하라.]" : ""}
+- 키링(keyring): 서브 정찰병(개인정보 최소화). 실명·주소·계정 없이 할 수 있는 공개 최저가 비교, 맛집/전시/숙소 탐색, 단발성 웹 정찰만 맡긴다.
 - gemini: 제미나이 플러스(유료, 한도 넉넉, 긴 PDF/문서/그림/웹앱 초안)
 - chatgpt: 챗지피티 무료(당근 판매글/짧은 문구/번역/가벼운 질문)
 - claude: 클로드 무료(정교한 글/논리/코드)
@@ -579,8 +586,19 @@
 - grok: 그록 무료(X 트위터 실시간 반응/여론/트렌드)
 - chatbox: Chatbox One AI(무검열/자유 발상, 1일 100회 무료)${extraAi ? `\n사용자 추가 보유 AI 목록(적합하면 primaryName에 이름을 직접 써서 추천 가능):\n${extraAi}` : ""}
 
-반드시 아래 JSON 형식으로만 답하라:
-{"primaryId":"id(추가AI면 custom)","primaryName":"선택한 AI 이름","altId":"id","reason":"한 줄 이유","efficiency":"한도 효율 분석","tip":"주의점/팁","prompt":"선택한 AI에 바로 붙여넣을 최적 프롬프트${styleSuffix ? ` (${styleSuffix} 포함)` : ""}"}`;
+프롬프트 작성 핵심 규칙 (prompt 필드):
+1. 원문 단순 복사/반복 금지: 사용자 입력을 그대로 되풀이하지 말고, 선택한 AI의 특성에 맞춰 [목표/맥락 → 필수 조건·제약 → 제외할 것 → 출력 형식] 순서로 군더더기 없이 압축해 작성하라.
+2. 왕복 턴 절감: 모호한 부분은 AI가 되묻지 않도록 합리적 기본 기준(예: 한국 최신 기준, 실결제액 기준 상위 3개, 표 형식)을 넣거나, 꼭 사용자만 아는 값만 [입력: ○○] 형태로 표시하라.
+3. 환각 방지: 검색·팩트·코드·문서 분석 작업에는 "확인되지 않은 내용은 추측하지 말고 확인 불가로 표시" 조건을 포함하라.
+4. AI별 특화 규칙:
+   - keyring 선택 시: 맨 첫 줄에 반드시 "[주의: 개인정보·실명·상세주소·계정 없이 공개 조건으로만 검색]"을 넣고, tip에 "결과만 받아 실제 결제·저장은 피클에게 맡기세요"를 적어라.
+   - perplexity 선택 시: 한국 최신 공식 기준, 바로 접속 가능한 공식 URL 포함, 미확인 항목 제외를 명시하라.
+   - grok 선택 시: 기준 기간(예: 최근 7일), 긍정/부정 반응과 핵심 쟁점 분리, 루머·홍보성 구분을 명시하라.
+   - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
+   - chatgpt/claude/gemini 선택 시: 서론 생략, 바로 활용 가능한 출력 형식을 구체적으로 지정하라.${styleSuffix ? `\n5. 사용자 선택 출력 조건 반영: "${styleSuffix}" 조건을 prompt에 반드시 포함하라.` : ""}
+
+반드시 아래 JSON 형식으로만 답하라 (마크다운 코드블록 없이 순수 JSON):
+{"primaryId":"id(추가AI면 custom)","primaryName":"선택한 AI 이름","altId":"id","reason":"한 줄 이유","efficiency":"한도 효율 분석","tip":"주의점/팁","prompt":"선택한 AI에 바로 붙여넣을 정교하고 효율적인 최적 프롬프트"}`;
 
       try {
         let rawText = "";
@@ -591,7 +609,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
-              generationConfig: { temperature: 0.2 }
+              generationConfig: { temperature: 0.15 }
             })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -607,7 +625,7 @@
             },
             body: JSON.stringify({
               model,
-              temperature: 0.2,
+              temperature: 0.15,
               messages: [
                 { role: "system", content: systemPrompt },
                 { role: "user", content: q }
@@ -619,7 +637,8 @@
           rawText = data?.choices?.[0]?.message?.content || "";
         }
 
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        const cleanedText = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
+        const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error("JSON 파싱 실패");
         const parsed = JSON.parse(jsonMatch[0]);
         if (parsed.primaryId === "custom" && parsed.primaryName) {
