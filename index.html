@@ -6,24 +6,50 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AI 분배기" />
-  <meta name="theme-color" content="#f5f6fa" />
+  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <title>AI 분배기</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
+      color-scheme: light dark;
       --bg: #f5f6fa;
       --card: #ffffff;
+      --surface: #f9fafb;
+      --surface-2: #f3f4f6;
       --text: #111827;
+      --text-sub: #374151;
       --muted: #6b7280;
       --border: #e5e7eb;
       --accent: #2563eb;
       --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
       --green: #059669;
       --green-soft: #ecfdf5;
       --amber: #d97706;
       --amber-soft: #fffbeb;
       --radius: 16px;
       --shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #121215;
+        --surface: #1b1b20;
+        --surface-2: #24242b;
+        --text: #f3f4f6;
+        --text-sub: #d1d5db;
+        --muted: #9ca3af;
+        --border: #27272e;
+        --accent: #60a5fa;
+        --accent-soft: #172554;
+        --accent-border: #1e40af;
+        --green: #34d399;
+        --green-soft: #064e3b;
+        --amber: #fbbf24;
+        --amber-soft: #451a03;
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+      }
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -85,10 +111,10 @@
       font-family: inherit;
       resize: vertical;
       outline: none;
-      background: #fafafa;
+      background: var(--surface);
       color: var(--text);
     }
-    textarea:focus { border-color: var(--accent); background: #fff; }
+    textarea:focus { border-color: var(--accent); background: var(--card); }
     .btn-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -109,9 +135,12 @@
       text-decoration: none;
     }
     .btn-primary { background: #18181b; color: #fff; }
-    .btn-ai { background: var(--accent-soft); color: var(--accent); border: 1px solid #bfdbfe; }
-    .btn-secondary { background: #f3f4f6; color: var(--text); }
-    .btn-open { background: var(--accent); color: #fff; }
+    @media (prefers-color-scheme: dark) {
+      .btn-primary { background: #2563eb; color: #fff; }
+    }
+    .btn-ai { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); }
+    .btn-open { background: #2563eb; color: #fff; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .chips {
       display: flex;
@@ -143,9 +172,9 @@
       gap: 10px; margin-bottom: 10px;
     }
     .ai-name { font-size: 20px; font-weight: 800; margin: 4px 0 2px; letter-spacing: -0.02em; }
-    .reason { font-size: 14px; color: #374151; margin: 6px 0 10px; }
+    .reason { font-size: 14px; color: var(--text-sub); margin: 6px 0 10px; }
     .meta-box {
-      background: #f9fafb;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
@@ -156,9 +185,10 @@
     .meta-row:last-child { margin-bottom: 0; }
     .meta-k { color: var(--muted); font-weight: 600; flex-shrink: 0; }
     .meta-v { color: var(--text); text-align: right; }
-    .prompt-box {
+    .prompt-box, textarea.prompt-box, textarea.prompt-box:focus {
       background: #111827;
       color: #f9fafb;
+      border: 1px solid #334155;
       border-radius: 12px;
       padding: 12px;
       font-size: 13px;
@@ -166,6 +196,7 @@
       word-break: break-word;
       margin: 10px 0;
     }
+    textarea.prompt-box:focus { border-color: var(--accent); }
     .alt-box {
       border-top: 1px dashed var(--border);
       padding-top: 10px;
@@ -181,7 +212,7 @@
     }
     .alt-btn {
       border: 1px solid var(--border);
-      background: #f9fafb;
+      background: var(--surface);
       color: var(--text);
       border-radius: 9px;
       padding: 5px 10px;
@@ -192,7 +223,7 @@
       align-items: center;
       gap: 4px;
     }
-    .alt-btn:active { background: #e5e7eb; }
+    .alt-btn:active { background: var(--surface-2); }
     .grid-tools {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -202,7 +233,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px;
-      background: #fafafa;
+      background: var(--surface);
       text-decoration: none;
       color: inherit;
       display: block;
@@ -215,8 +246,8 @@
       opacity: 0.94;
       transform: scale(1.04);
       box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
-      border-color: #2563eb;
-      background: #eff6ff;
+      border-color: var(--accent);
+      background: var(--accent-soft);
       z-index: 10;
       position: relative;
     }
@@ -239,15 +270,17 @@
     }
     .toast.show { opacity: 1; }
     dialog {
-      border: none;
+      border: 1px solid var(--border);
       border-radius: 18px;
       padding: 18px;
       width: min(92vw, 440px);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     }
-    dialog::backdrop { background: rgba(17, 24, 39, 0.45); }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
     .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; color: #374151; }
+    .field label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; color: var(--text-sub); }
     .field input, .field select {
       width: 100%;
       padding: 10px 11px;
@@ -255,6 +288,8 @@
       border-radius: 10px;
       font-size: 14px;
       font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
     }
     .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
     .hidden { display: none; }
@@ -279,8 +314,8 @@
     <section class="card">
       <textarea id="goalInput" placeholder="할 일 + 조건을 한 줄로 적어주세요 (예: 당근 판매글, 만년필 최저가 공개비교, PDF 요약, 웹앱 수정)"></textarea>
       <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">
-        <button type="button" id="pasteGoalBtn" style="border:1px solid var(--border);background:#f9fafb;color:#374151;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">📋 붙여넣기</button>
-        <button type="button" id="clearGoalBtn" style="border:1px solid var(--border);background:#f9fafb;color:#6b7280;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">✕ 지우기</button>
+        <button type="button" id="pasteGoalBtn" style="border:1px solid var(--border);background:var(--surface);color:var(--text-sub);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">📋 붙여넣기</button>
+        <button type="button" id="clearGoalBtn" style="border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;">✕ 지우기</button>
       </div>
       <div id="privacyAlert" class="hidden" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12px;line-height:1.45;font-weight:600;">
         ⚠️ 전화번호·계좌·상세주소 등 개인정보가 감지됐어요. 외부 무료 AI 대신 <strong>피클</strong>에 맡기는 걸 권장합니다.
@@ -305,7 +340,7 @@
         <div class="meta-row"><span class="meta-k">주의/팁</span><span class="meta-v" id="resTip"></span></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:12.5px;font-weight:700;color:#374151;">바로 쓸 프롬프트</span>
+        <span style="font-size:12.5px;font-weight:700;color:var(--text-sub);">바로 쓸 프롬프트</span>
         <span style="font-size:11px;color:var(--muted);">눌러서 바로 수정 가능</span>
       </div>
       <textarea class="prompt-box" id="resPrompt" rows="5" style="width:100%;font-family:inherit;resize:vertical;outline:none;"></textarea>
