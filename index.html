@@ -517,7 +517,7 @@
     <div class="field" id="modelField">
       <label for="modelInput">모델 ID</label>
       <input id="modelInput" type="text" value="qwen3.8-27b-uncensored:free" />
-      <div class="hint">One AI 기본: qwen3.8-27b-uncensored:free / Gemini 기본: gemini-2.5-flash</div>
+      <div class="hint">One AI 기본: qwen3.8-27b-uncensored:free / Gemini 기본: gemini-3.5-flash-lite</div>
     </div>
     <div class="field">
       <label for="extraAiInput">내 추가 AI 메모 (자유 입력)</label>
@@ -1120,24 +1120,7 @@
       if (!q) { showToast("먼저 할 일을 입력해 주세요"); return; }
 
       const saved = getSavedSettings();
-      const candidates = [];
-      if (saved.autoApi) {
-        if (saved.keys && saved.keys.gemini) {
-          candidates.push({ prov: "gemini", key: saved.keys.gemini, model: saved.models?.gemini || "gemini-2.5-flash", label: "Gemini" });
-        }
-        if (saved.keys && saved.keys.oneai) {
-          candidates.push({ prov: "oneai", key: saved.keys.oneai, model: saved.models?.oneai || "qwen3.8-27b-uncensored:free", label: "One AI" });
-        }
-      } else {
-        const p = saved.provider || "gemini";
-        const k = (saved.keys && saved.keys[p]) || saved.apiKey || "";
-        const m = (saved.models && saved.models[p]) || saved.model || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
-        if (k) candidates.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
-      }
-      if (!candidates.length && saved.apiKey) {
-        const fp = saved.provider || "oneai";
-        candidates.push({ prov: fp, key: saved.apiKey, model: saved.model || "", label: fp === "gemini" ? "Gemini" : "One AI" });
-      }
+      const candidates = getApiCandidates();
       if (!candidates.length) {
         showToast("먼저 ⚙️ AI 설정에서 API 키를 저장해 주세요");
         openSettingsModal();
@@ -1314,7 +1297,7 @@
       if ($("autoApiChk")) $("autoApiChk").checked = s.autoApi;
       $("providerSelect").value = s.provider;
       $("apiKeyInput").value = s.keys[s.provider] || "";
-      $("modelInput").value = s.models[s.provider] || (s.provider === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+      $("modelInput").value = s.provider === "gemini" ? normalizeGeminiModel(s.models[s.provider]) : (s.models[s.provider] || "qwen3.8-27b-uncensored:free");
       if ($("extraAiInput")) $("extraAiInput").value = s.extraAi || "";
       $("settingsDialog").showModal();
     }
@@ -1323,7 +1306,7 @@
       const p = e.target.value;
       const s = getSavedSettings();
       $("apiKeyInput").value = s.keys[p] || "";
-      $("modelInput").value = s.models[p] || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+      $("modelInput").value = p === "gemini" ? normalizeGeminiModel(s.models[p]) : (s.models[p] || "qwen3.8-27b-uncensored:free");
     });
     function forceReloadApp() {
       localStorage.removeItem(DRAFT_KEY);
@@ -1368,6 +1351,11 @@
       el.style.height = "auto";
       el.style.height = Math.min(150, Math.max(54, el.scrollHeight)) + "px";
     }
+    function normalizeGeminiModel(m) {
+      const s = (m || "").trim();
+      if (!s || s === "gemini-2.5-flash" || s === "gemini-2.0-flash") return "gemini-3.5-flash-lite";
+      return s;
+    }
     function getApiCandidates() {
       const saved = getSavedSettings();
       const candidates = [];
@@ -1375,10 +1363,10 @@
       const oneKey = ((saved.keys && saved.keys.oneai) || "").trim();
       if (saved.autoApi) {
         if (gemKey) {
-          const m = (saved.models?.gemini || "").trim() || "gemini-2.5-flash";
-          candidates.push({ prov: "gemini", key: gemKey, model: m, label: "Gemini" });
-          if (m !== "gemini-2.0-flash") {
-            candidates.push({ prov: "gemini", key: gemKey, model: "gemini-2.0-flash", label: "Gemini 2.0" });
+          const m = normalizeGeminiModel(saved.models?.gemini);
+          candidates.push({ prov: "gemini", key: gemKey, model: m, label: "Gemini 3.5" });
+          if (m !== "gemini-3.8-flash") {
+            candidates.push({ prov: "gemini", key: gemKey, model: "gemini-3.8-flash", label: "Gemini 3.8" });
           }
         }
         if (oneKey) {
@@ -1387,12 +1375,14 @@
       } else {
         const p = saved.provider || "gemini";
         const k = (((saved.keys && saved.keys[p]) || saved.apiKey || "")).trim();
-        const m = ((saved.models && saved.models[p]) || saved.model || "").trim() || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+        const rawM = ((saved.models && saved.models[p]) || saved.model || "").trim();
+        const m = p === "gemini" ? normalizeGeminiModel(rawM) : (rawM || "qwen3.8-27b-uncensored:free");
         if (k) candidates.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
       }
       if (!candidates.length && saved.apiKey) {
         const fp = saved.provider || "oneai";
-        candidates.push({ prov: fp, key: saved.apiKey.trim(), model: (saved.model || "").trim(), label: fp === "gemini" ? "Gemini" : "One AI" });
+        const m = fp === "gemini" ? normalizeGeminiModel(saved.model) : (saved.model || "").trim();
+        candidates.push({ prov: fp, key: saved.apiKey.trim(), model: m, label: fp === "gemini" ? "Gemini" : "One AI" });
       }
       return candidates;
     }
