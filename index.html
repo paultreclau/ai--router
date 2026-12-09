@@ -1371,22 +1371,28 @@
     function getApiCandidates() {
       const saved = getSavedSettings();
       const candidates = [];
+      const gemKey = ((saved.keys && saved.keys.gemini) || "").trim();
+      const oneKey = ((saved.keys && saved.keys.oneai) || "").trim();
       if (saved.autoApi) {
-        if (saved.keys && saved.keys.gemini) {
-          candidates.push({ prov: "gemini", key: saved.keys.gemini, model: saved.models?.gemini || "gemini-2.5-flash", label: "Gemini" });
+        if (gemKey) {
+          const m = (saved.models?.gemini || "").trim() || "gemini-2.5-flash";
+          candidates.push({ prov: "gemini", key: gemKey, model: m, label: "Gemini" });
+          if (m !== "gemini-2.0-flash") {
+            candidates.push({ prov: "gemini", key: gemKey, model: "gemini-2.0-flash", label: "Gemini 2.0" });
+          }
         }
-        if (saved.keys && saved.keys.oneai) {
-          candidates.push({ prov: "oneai", key: saved.keys.oneai, model: saved.models?.oneai || "qwen3.8-27b-uncensored:free", label: "One AI" });
+        if (oneKey) {
+          candidates.push({ prov: "oneai", key: oneKey, model: (saved.models?.oneai || "").trim() || "qwen3.8-27b-uncensored:free", label: "One AI" });
         }
       } else {
         const p = saved.provider || "gemini";
-        const k = (saved.keys && saved.keys[p]) || saved.apiKey || "";
-        const m = (saved.models && saved.models[p]) || saved.model || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+        const k = (((saved.keys && saved.keys[p]) || saved.apiKey || "")).trim();
+        const m = ((saved.models && saved.models[p]) || saved.model || "").trim() || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
         if (k) candidates.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
       }
       if (!candidates.length && saved.apiKey) {
         const fp = saved.provider || "oneai";
-        candidates.push({ prov: fp, key: saved.apiKey, model: saved.model || "", label: fp === "gemini" ? "Gemini" : "One AI" });
+        candidates.push({ prov: fp, key: saved.apiKey.trim(), model: (saved.model || "").trim(), label: fp === "gemini" ? "Gemini" : "One AI" });
       }
       return candidates;
     }
@@ -1401,7 +1407,11 @@
             generationConfig: { temperature: temp }
           })
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          let detail = "";
+          try { const ej = await res.json(); detail = ej?.error?.message || ""; } catch {}
+          throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
+        }
         const data = await res.json();
         return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       }
@@ -1420,7 +1430,11 @@
           ]
         })
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        let detail = "";
+        try { const ej = await res.json(); detail = ej?.error?.message || ej?.message || ""; } catch {}
+        throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
+      }
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || "";
     }
@@ -1445,7 +1459,7 @@
 - 사실 확인이 필요한 최신 정보나 모르는 내용은 추측하지 말고 "확인 필요"로 표시하라.`;
 
       let ok = false;
-      let lastErr = null;
+      const errs = [];
       for (let i = 0; i < candidates.length; i++) {
         const cand = candidates[i];
         try {
@@ -1459,11 +1473,16 @@
           ok = true;
           break;
         } catch (err) {
-          lastErr = err;
+          errs.push(`[${cand.label}] ${err?.message || "오류"}`);
         }
       }
       if (!ok) {
-        showToast(`즉시 답변 실패(${lastErr?.message || "오류"})`);
+        $("directBadge").textContent = "⚠️ 즉시 답변 오류";
+        $("directTitle").textContent = "API 응답을 받지 못했어요";
+        $("directOutput").textContent = `원인:\n${errs.join("\n")}\n\n우측 상단 ⚙️에서 API 키와 모델명을 확인해 주세요.`;
+        $("directAnswerCard").classList.remove("hidden");
+        $("directAnswerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        showToast("즉시 답변 오류 — 원인을 카드에 표시했어요");
       }
       if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬"; }
       if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬 다른 앱 안 열고 여기서 바로 답변 받기 (피클 사용량 0)"; }
