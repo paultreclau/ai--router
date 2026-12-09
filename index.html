@@ -415,6 +415,21 @@
       </div>
     </header>
 
+    <section class="card hidden" id="directAnswerCard">
+      <div class="result-head">
+        <div>
+          <span class="badge badge-rule" id="directBadge">💬 즉시 답변 · 사용량 0</span>
+          <div class="ai-name" id="directTitle" style="font-size:17px;">바로 받은 답변</div>
+        </div>
+        <button type="button" id="closeDirectBtn" style="border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;">✕</button>
+      </div>
+      <div id="directOutput" style="white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.62;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;"></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="copyDirectBtn">📋 답변 복사</button>
+        <button class="btn btn-ai" id="directToRouteBtn">🧭 다른 AI에 보내기</button>
+      </div>
+    </section>
+
     <section class="card hidden" id="resultCard">
       <div class="result-head">
         <div>
@@ -437,6 +452,7 @@
         <button class="btn btn-secondary" id="copyPromptBtn">📋 프롬프트 복사</button>
         <a class="btn btn-open" id="openAiLink" href="#" target="_blank" rel="noopener">🚀 복사 후 열기</a>
       </div>
+      <button type="button" class="btn btn-ai" id="runDirectFromResult" style="width:100%;margin-top:8px;">💬 다른 앱 안 열고 여기서 바로 답변 받기 (피클 사용량 0)</button>
       <div class="alt-box">
         <div style="font-weight:600;color:#4b5563;">대안 AI (누르면 복사 후 바로 열림)</div>
         <div class="alt-btns" id="resAlts"></div>
@@ -471,6 +487,7 @@
           <div class="composer-tools">
             <button type="button" class="composer-ico" id="ruleBtn" title="빠른 규칙">⚡</button>
             <button type="button" class="composer-ico" id="pasteGoalBtn" title="붙여넣기">📋</button>
+            <button type="button" class="composer-ico" id="directBtn" title="즉시 답변 (API)">💬</button>
           </div>
           <button type="button" class="composer-send" id="aiBtn" title="AI 정밀 분석">↑</button>
         </div>
@@ -1351,9 +1368,120 @@
       el.style.height = "auto";
       el.style.height = Math.min(150, Math.max(54, el.scrollHeight)) + "px";
     }
+    function getApiCandidates() {
+      const saved = getSavedSettings();
+      const candidates = [];
+      if (saved.autoApi) {
+        if (saved.keys && saved.keys.gemini) {
+          candidates.push({ prov: "gemini", key: saved.keys.gemini, model: saved.models?.gemini || "gemini-2.5-flash", label: "Gemini" });
+        }
+        if (saved.keys && saved.keys.oneai) {
+          candidates.push({ prov: "oneai", key: saved.keys.oneai, model: saved.models?.oneai || "qwen3.8-27b-uncensored:free", label: "One AI" });
+        }
+      } else {
+        const p = saved.provider || "gemini";
+        const k = (saved.keys && saved.keys[p]) || saved.apiKey || "";
+        const m = (saved.models && saved.models[p]) || saved.model || (p === "gemini" ? "gemini-2.5-flash" : "qwen3.8-27b-uncensored:free");
+        if (k) candidates.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
+      }
+      if (!candidates.length && saved.apiKey) {
+        const fp = saved.provider || "oneai";
+        candidates.push({ prov: fp, key: saved.apiKey, model: saved.model || "", label: fp === "gemini" ? "Gemini" : "One AI" });
+      }
+      return candidates;
+    }
+
+    async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3) {
+      if (cand.prov === "gemini") {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${sysPrompt}\n\n요청:\n${userPrompt}` }] }],
+            generationConfig: { temperature: temp }
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      }
+      const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${cand.key}`
+        },
+        body: JSON.stringify({
+          model: cand.model,
+          temperature: temp,
+          messages: [
+            { role: "system", content: sysPrompt },
+            { role: "user", content: userPrompt }
+          ]
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content || "";
+    }
+
+    async function runDirectAnswer(query) {
+      const q = (query || "").trim();
+      if (!q) { showToast("먼저 질문이나 초안 내용을 입력해 주세요"); return; }
+      const candidates = getApiCandidates();
+      if (!candidates.length) {
+        showToast("먼저 ⚙️ AI 설정에서 API 키를 저장해 주세요");
+        openSettingsModal();
+        return;
+      }
+      const dBtn = $("directBtn");
+      const rBtn = $("runDirectFromResult");
+      if (dBtn) { dBtn.disabled = true; dBtn.textContent = "⏳"; }
+      if (rBtn) { rBtn.disabled = true; rBtn.textContent = "⏳ 답변 생성 중..."; }
+
+      const sysPrompt = `너는 유능하고 간결한 한국어 개인 비서다.
+- 서론과 인사말, 마무리 멘트는 생략하고 결론부터 바로 답하라.
+- 글쓰기·당근 판매글·메일 초안·번역·요약은 바로 복사해 쓸 수 있는 완성본으로 내라.
+- 사실 확인이 필요한 최신 정보나 모르는 내용은 추측하지 말고 "확인 필요"로 표시하라.`;
+
+      let ok = false;
+      let lastErr = null;
+      for (let i = 0; i < candidates.length; i++) {
+        const cand = candidates[i];
+        try {
+          const text = await callProviderRaw(cand, sysPrompt, q, 0.35);
+          if (!text.trim()) throw new Error("빈 응답");
+          $("directBadge").textContent = `💬 즉시 답변 · ${cand.label} (피클 사용량 0)`;
+          $("directTitle").textContent = q.length > 26 ? q.slice(0, 26) + "…" : q;
+          $("directOutput").textContent = text.trim();
+          $("directAnswerCard").classList.remove("hidden");
+          $("directAnswerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          ok = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!ok) {
+        showToast(`즉시 답변 실패(${lastErr?.message || "오류"})`);
+      }
+      if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬"; }
+      if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬 다른 앱 안 열고 여기서 바로 답변 받기 (피클 사용량 0)"; }
+    }
+
     $("goalInput").addEventListener("input", autoGrowGoalInput);
     $("ruleBtn").addEventListener("click", () => runRuleEngine($("goalInput").value));
     $("aiBtn").addEventListener("click", () => runAiEngine($("goalInput").value));
+    $("directBtn").addEventListener("click", () => runDirectAnswer($("goalInput").value));
+    $("runDirectFromResult").addEventListener("click", () => runDirectAnswer($("resPrompt").value));
+    $("closeDirectBtn").addEventListener("click", () => $("directAnswerCard").classList.add("hidden"));
+    $("copyDirectBtn").addEventListener("click", async () => {
+      await copyText($("directOutput").textContent);
+      showToast("답변을 복사했어요");
+    });
+    $("directToRouteBtn").addEventListener("click", () => {
+      runRuleEngine($("goalInput").value || $("directTitle").textContent);
+    });
     $("resAlts").addEventListener("click", async (e) => {
       const btn = e.target.closest(".alt-btn");
       if (!btn) return;
