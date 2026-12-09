@@ -557,6 +557,10 @@
       <textarea id="extraAiInput" rows="3" style="width:100%;min-height:70px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px;" placeholder="예:&#10;Suno - 노래 제작&#10;DeepL - 자연스러운 번역&#10;Gamma - 발표자료 생성"></textarea>
       <div class="hint">여기에 적어두면 AI 정밀 분석이 매번 함께 후보로 검토합니다.</div>
     </div>
+    <div class="btn-row" style="margin-bottom:8px;">
+      <button type="button" class="btn btn-secondary" id="exportRouterCfgBtn" style="font-size:12.5px;">📤 설정 전체 복사</button>
+      <button type="button" class="btn btn-secondary" id="importRouterCfgBtn" style="font-size:12.5px;">📥 한 번에 넣기</button>
+    </div>
     <div class="btn-row">
       <button class="btn btn-secondary" id="closeSettings">닫기</button>
       <button type="button" class="btn btn-primary" id="saveSettings">저장하기</button>
@@ -1398,6 +1402,23 @@
       }));
       $("settingsDialog").close();
       showToast("이 아이폰에 안전하게 저장됐어요");
+    });
+    $("exportRouterCfgBtn").addEventListener("click", async () => {
+      const raw = localStorage.getItem(STORAGE_KEY) || "{}";
+      await navigator.clipboard.writeText("AIROUTER_CFG:" + btoa(unescape(encodeURIComponent(raw))));
+      showToast("📤 설정 전체 복사 완료! 홈화면 앱에서 '한 번에 넣기' 누르세요");
+    });
+    $("importRouterCfgBtn").addEventListener("click", async () => {
+      try {
+        const txt = (await navigator.clipboard.readText()).trim();
+        if (!txt.startsWith("AIROUTER_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
+        const obj = JSON.parse(decodeURIComponent(escape(atob(txt.slice(13)))));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        openSettingsModal();
+        showToast("✅ 모든 키·설정 한 번에 불러오기 완료!");
+      } catch {
+        showToast("클립보드 읽기 권한을 허용하거나 다시 복사해 주세요");
+      }
     });
 
     function autoGrowGoalInput() {
