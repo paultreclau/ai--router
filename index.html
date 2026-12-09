@@ -123,19 +123,17 @@
       gap: 8px;
     }
     .composer-pill {
+      width: 36px;
       height: 36px;
-      padding: 0 13px;
+      padding: 0;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 600;
+      display: inline-grid;
+      place-items: center;
+      font-size: 16px;
+      line-height: 1;
       cursor: pointer;
       transition: transform 0.12s ease, opacity 0.12s ease;
     }
@@ -193,6 +191,12 @@
       background: #007aff;
       border-color: #007aff;
       color: #ffffff;
+    }
+    .apple-pill.icon-only {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+      font-size: 15px;
     }
     .apple-pill:active { transform: scale(0.97); opacity: 0.82; }
     @keyframes reloadFlash {
@@ -481,7 +485,7 @@
       </div>
       <textarea class="prompt-box" id="resPrompt" rows="5" style="width:100%;font-family:inherit;resize:vertical;outline:none;"></textarea>
       <div class="apple-actions">
-        <button type="button" class="apple-pill" id="runDirectFromResult">💬 바로 답변</button>
+        <button type="button" class="apple-pill icon-only" id="runDirectFromResult" title="바로 답변">💬</button>
         <button type="button" class="apple-pill" id="copyPromptBtn">복사</button>
         <a class="apple-pill primary" id="openAiLink" href="#" target="_blank" rel="noopener">열기 ↗</a>
       </div>
@@ -516,7 +520,7 @@
       <div class="chat-composer">
         <textarea id="goalInput" rows="2" placeholder="무엇을 도와드릴까요? (예: 당근 글, 최저가 비교)"></textarea>
         <div class="composer-bar">
-          <button type="button" class="composer-pill" id="directBtn" title="즉시 답변 (API)">💬 대화</button>
+          <button type="button" class="composer-pill" id="directBtn" title="즉시 답변 (API)">💬</button>
           <button type="button" class="composer-send" id="aiBtn" title="AI 정밀 분석 및 이동">↑</button>
         </div>
       </div>
@@ -1469,7 +1473,7 @@
       const dBtn = $("directBtn");
       const rBtn = $("runDirectFromResult");
       if (dBtn) { dBtn.disabled = true; dBtn.textContent = "⏳"; }
-      if (rBtn) { rBtn.disabled = true; rBtn.textContent = "⏳ 답변 생성 중..."; }
+      if (rBtn) { rBtn.disabled = true; rBtn.textContent = "⏳"; }
 
       const sysPrompt = `너는 유능하고 간결한 한국어 개인 비서다.
 - 서론과 인사말, 마무리 멘트는 생략하고 결론부터 바로 답하라.
@@ -1502,8 +1506,8 @@
         $("directAnswerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
         showToast("즉시 답변 오류 — 원인을 카드에 표시했어요");
       }
-      if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬 대화"; }
-      if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬 바로 답변"; }
+      if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬"; }
+      if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬"; }
     }
 
     $("goalInput").addEventListener("input", autoGrowGoalInput);
