@@ -454,7 +454,7 @@
     <section class="card hidden" id="directAnswerCard">
       <div class="result-head">
         <div>
-          <span class="badge badge-rule" id="directBadge">💬 즉시 답변 · 사용량 0</span>
+          <span class="badge badge-rule" id="directBadge">💬 즉시 답변</span>
           <div class="ai-name" id="directTitle" style="font-size:17px;">바로 받은 답변</div>
         </div>
         <button type="button" id="closeDirectBtn" style="border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;">✕</button>
@@ -1487,7 +1487,8 @@
         try {
           const text = await callProviderRaw(cand, sysPrompt, q, 0.35);
           if (!text.trim()) throw new Error("빈 응답");
-          $("directBadge").textContent = `💬 즉시 답변 · ${cand.label} (피클 사용량 0)`;
+          const quotaTag = cand.prov === "gemini" ? "무료 API" : "무료 100회/일";
+          $("directBadge").textContent = `💬 즉시 답변 · ${cand.label} (${quotaTag})`;
           $("directTitle").textContent = q.length > 26 ? q.slice(0, 26) + "…" : q;
           $("directOutput").textContent = text.trim();
           $("directAnswerCard").classList.remove("hidden");
