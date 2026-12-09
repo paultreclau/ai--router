@@ -119,27 +119,28 @@
     .composer-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
+      gap: 8px;
     }
-    .composer-tools {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .composer-ico {
-      width: 34px;
-      height: 34px;
+    .composer-pill {
+      height: 36px;
+      padding: 0 13px;
       border-radius: 999px;
-      border: none;
-      background: transparent;
-      color: var(--text-sub);
-      display: inline-grid;
-      place-items: center;
-      font-size: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
       cursor: pointer;
-      padding: 0;
+      transition: transform 0.12s ease, opacity 0.12s ease;
     }
-    .composer-ico:active { background: var(--surface); }
+    .composer-pill:active { transform: scale(0.96); opacity: 0.8; }
+    .composer-pill:disabled { opacity: 0.45; }
     .composer-send {
       width: 36px;
       height: 36px;
@@ -154,6 +155,7 @@
       font-weight: 800;
       line-height: 1;
       cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
     }
     @media (prefers-color-scheme: dark) {
       .composer-send {
@@ -161,8 +163,38 @@
         color: #111115;
       }
     }
-    .composer-send:disabled { opacity: 0.5; }
-    .composer-send:active { opacity: 0.78; }
+    .composer-send:disabled { opacity: 0.45; }
+    .composer-send:active { transform: scale(0.95); opacity: 0.78; }
+    .apple-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .apple-pill {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .apple-pill.primary {
+      background: #007aff;
+      border-color: #007aff;
+      color: #ffffff;
+    }
+    .apple-pill:active { transform: scale(0.97); opacity: 0.82; }
     @keyframes reloadFlash {
       0% { opacity: 0.25; }
       45% { opacity: 1; }
@@ -423,10 +455,10 @@
         </div>
         <button type="button" id="closeDirectBtn" style="border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;">✕</button>
       </div>
-      <div id="directOutput" style="white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.62;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;"></div>
-      <div class="btn-row">
-        <button class="btn btn-secondary" id="copyDirectBtn">📋 답변 복사</button>
-        <button class="btn btn-ai" id="directToRouteBtn">🧭 다른 AI에 보내기</button>
+      <div id="directOutput" style="white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.62;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"></div>
+      <div class="apple-actions">
+        <button type="button" class="apple-pill" id="copyDirectBtn">복사</button>
+        <button type="button" class="apple-pill primary" id="directToRouteBtn">AI 이동</button>
       </div>
     </section>
 
@@ -448,11 +480,11 @@
         <span style="font-size:11px;color:var(--muted);">눌러서 바로 수정 가능</span>
       </div>
       <textarea class="prompt-box" id="resPrompt" rows="5" style="width:100%;font-family:inherit;resize:vertical;outline:none;"></textarea>
-      <div class="btn-row">
-        <button class="btn btn-secondary" id="copyPromptBtn">📋 프롬프트 복사</button>
-        <a class="btn btn-open" id="openAiLink" href="#" target="_blank" rel="noopener">🚀 복사 후 열기</a>
+      <div class="apple-actions">
+        <button type="button" class="apple-pill" id="runDirectFromResult">💬 바로 답변</button>
+        <button type="button" class="apple-pill" id="copyPromptBtn">복사</button>
+        <a class="apple-pill primary" id="openAiLink" href="#" target="_blank" rel="noopener">열기 ↗</a>
       </div>
-      <button type="button" class="btn btn-ai" id="runDirectFromResult" style="width:100%;margin-top:8px;">💬 다른 앱 안 열고 여기서 바로 답변 받기 (피클 사용량 0)</button>
       <div class="alt-box">
         <div style="font-weight:600;color:#4b5563;">대안 AI (누르면 복사 후 바로 열림)</div>
         <div class="alt-btns" id="resAlts"></div>
@@ -484,12 +516,8 @@
       <div class="chat-composer">
         <textarea id="goalInput" rows="2" placeholder="무엇을 도와드릴까요? (예: 당근 글, 최저가 비교)"></textarea>
         <div class="composer-bar">
-          <div class="composer-tools">
-            <button type="button" class="composer-ico" id="ruleBtn" title="빠른 규칙">⚡</button>
-            <button type="button" class="composer-ico" id="pasteGoalBtn" title="붙여넣기">📋</button>
-            <button type="button" class="composer-ico" id="directBtn" title="즉시 답변 (API)">💬</button>
-          </div>
-          <button type="button" class="composer-send" id="aiBtn" title="AI 정밀 분석">↑</button>
+          <button type="button" class="composer-pill" id="directBtn" title="즉시 답변 (API)">💬 대화</button>
+          <button type="button" class="composer-send" id="aiBtn" title="AI 정밀 분석 및 이동">↑</button>
         </div>
       </div>
     </div>
@@ -1474,12 +1502,12 @@
         $("directAnswerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
         showToast("즉시 답변 오류 — 원인을 카드에 표시했어요");
       }
-      if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬"; }
-      if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬 다른 앱 안 열고 여기서 바로 답변 받기 (피클 사용량 0)"; }
+      if (dBtn) { dBtn.disabled = false; dBtn.textContent = "💬 대화"; }
+      if (rBtn) { rBtn.disabled = false; rBtn.textContent = "💬 바로 답변"; }
     }
 
     $("goalInput").addEventListener("input", autoGrowGoalInput);
-    $("ruleBtn").addEventListener("click", () => runRuleEngine($("goalInput").value));
+    if ($("ruleBtn")) $("ruleBtn").addEventListener("click", () => runRuleEngine($("goalInput").value));
     $("aiBtn").addEventListener("click", () => runAiEngine($("goalInput").value));
     $("directBtn").addEventListener("click", () => runDirectAnswer($("goalInput").value));
     $("runDirectFromResult").addEventListener("click", () => runDirectAnswer($("resPrompt").value));
@@ -1519,7 +1547,7 @@
       openToolSmart(toolId);
     });
 
-    $("pasteGoalBtn").addEventListener("click", async () => {
+    if ($("pasteGoalBtn")) $("pasteGoalBtn").addEventListener("click", async () => {
       try {
         const txt = await navigator.clipboard.readText();
         if (!txt) { showToast("클립보드가 비어 있어요"); return; }
