@@ -215,9 +215,10 @@
     .chev { font-size: 13px; color: var(--text-3); }
     .baseline-body { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
     #baselineText {
-      width: 100%; min-height: 138px; padding: 11px 12px; border-radius: 14px;
+      width: 100%; min-height: 156px; padding: 11px 12px; border-radius: 14px;
       border: 1px solid var(--hairline); background: var(--field); color: var(--text);
       font-family: inherit; font-size: 14px; line-height: 1.55; resize: vertical; outline: none;
+      overflow: auto;
     }
     #baselineText:focus { border-color: var(--accent); }
     .mini-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 9px; }
@@ -1995,11 +1996,20 @@
       return base + "\n\n" + p;
     }
 
+    function autosizeBaseline() {
+      const ta = $("baselineText");
+      const body = $("baselineBody");
+      if (!ta || !body || body.classList.contains("hidden")) return;
+      ta.style.height = "auto";
+      const max = Math.round((window.innerHeight || 700) * 0.5);
+      ta.style.height = Math.min(max, Math.max(156, ta.scrollHeight + 2)) + "px";
+    }
     function renderBaselineUI() {
       const tgl = $("baselineToggle");
       if (tgl) tgl.checked = !!BASELINE.on;
       const ta = $("baselineText");
       if (ta) ta.value = BASELINE.text;
+      autosizeBaseline();
       const hint = $("baselineOnHint");
       if (hint) {
         hint.textContent = BASELINE.on
@@ -2044,10 +2054,12 @@
         if (willOpen) {
           const ta = $("baselineText");
           if (ta) ta.value = BASELINE.text;
-          setTimeout(() => { try { ta.focus(); } catch {} }, 80);
+          autosizeBaseline();
+          setTimeout(() => { autosizeBaseline(); try { ta.focus(); } catch {} }, 80);
         }
       });
     }
+    if ($("baselineText")) $("baselineText").addEventListener("input", autosizeBaseline);
     if ($("baselineSave")) {
       $("baselineSave").addEventListener("click", () => {
         const txt = ($("baselineText").value || "").trim();
