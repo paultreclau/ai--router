@@ -228,7 +228,7 @@
     /* ── T6. 마무리 상태 ── */
     const hs = { scrollWidth: d.documentElement.scrollWidth, innerWidth: w.innerWidth };
     log(hs.scrollWidth <= hs.innerWidth + 1, 'T6.1 가로 스크롤 없음', hs);
-    log(!!/\bdragging\b/.test(box.className) && !ghost(), 'T6.2 끌기 상태 잔류 없음', box.className);
+    log(!/\bdragging\b/.test(box.className) && !ghost() && !origin(), 'T6.2 끌기 상태 잔류 없음', box.className);
 
     w.localStorage.removeItem('ai_router_tool_order_v1');
     await reload();
