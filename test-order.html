@@ -206,6 +206,7 @@
     }
     .tool:active { transform: scale(0.96); }
     .tool { touch-action: manipulation; }
+    .tool img, .tool .logo-fb { -webkit-user-drag: none; user-drag: none; -webkit-touch-callout: none; }
     .tools.reordering { -webkit-user-select: none; user-select: none; }
     .tools.reordering .tool { cursor: grab; touch-action: none; }
     .tools.reordering .tool:active { transform: none; }
@@ -789,7 +790,7 @@
       const fallback = `<span class=logo-fb>${l ? l.emoji : "🤖"}</span>`;
       if (!l) return fallback;
       const src = l.src || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(l.domain)}&sz=64`;
-      return `<img src="${src}" alt="" width="30" height="30" loading="lazy" style="width:30px;height:30px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#fff;" onerror="this.outerHTML='${fallback}'" />`;
+      return `<img src="${src}" alt="" width="30" height="30" loading="lazy" draggable="false" style="width:30px;height:30px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#fff;-webkit-user-drag:none;" onerror="this.outerHTML='${fallback}'" />`;
     }
 
     function getOrderedToolIds() {
@@ -1049,6 +1050,8 @@
         clearPress();
         if (drag) finishDrag(false, "hidden");
       });
+      /* 이미지·텍스트의 브라우저 기본 끌기가 시작되면 pointercancel 로 끌기가 끊긴다 */
+      box.addEventListener("dragstart", (e) => { e.preventDefault(); });
       box.addEventListener("contextmenu", (e) => {
         if (drag || pressTile || reorderMode) e.preventDefault();
       });
