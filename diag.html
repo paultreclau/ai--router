@@ -11,10 +11,11 @@
 </style>
 </head>
 <body>
-<iframe id="f" src="test-order.html"></iframe>
+<iframe id="f"></iframe>
 <pre id="out">loading…</pre>
 <script>
   const f = document.getElementById('f');
+  f.src = 'test-order.html?t=' + Date.now();
   const out = document.getElementById('out');
   let w, d, box;
   const log = [];
