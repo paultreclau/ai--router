@@ -1174,8 +1174,12 @@
       const el = $("resPrompt");
       lastPromptRaw = txt || "";
       el.value = typeof withBaseline === "function" ? withBaseline(lastPromptRaw) : lastPromptRaw;
-      el.style.height = "auto";
-      el.style.height = Math.min(300, Math.max(112, el.scrollHeight + 6)) + "px";
+      const fit = () => {
+        el.style.height = "auto";
+        el.style.height = Math.min(300, Math.max(112, el.scrollHeight + 6)) + "px";
+      };
+      fit();
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(fit);
     }
     let lastPromptRaw = "";
 
