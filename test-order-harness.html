@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 라우터 · 끌기 테스트</title>
+<style>
+  body { margin: 0; padding: 10px; background: #0b0b0d; color: #e8e8ee; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  iframe { position: absolute; left: -3000px; top: 0; width: 390px; height: 844px; border: 0; }
+  body.demo iframe { position: static; display: block; width: 390px; height: 800px; margin: 0 auto; background: #fff; }
+  pre { white-space: pre-wrap; word-break: break-word; font: inherit; }
+</style>
+</head>
+<body>
+<iframe id="f" src="test-order.html"></iframe>
+<h3 style="font:700 14px sans-serif; margin:4px 0 8px;">AI 라우터 · 끌기/순서 테스트</h3>
+<pre id="out">running…</pre>
+<script>
+  const demo = location.search.indexOf('demo') >= 0;
+  if (demo) document.body.classList.add('demo');
+  const f = document.getElementById('f');
+  const out = document.getElementById('out');
+  let w, d, box;
+  const lines = [];
+  let pass = 0, fail = 0;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function log(ok, name, detail) {
+    if (ok) pass++; else fail++;
+    let dt = '';
+    if (detail !== undefined) dt = ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail));
+    lines.push((ok ? 'PASS ' : 'FAIL ') + name + dt);
+    out.textContent = lines.join('\n');
+  }
+
+  function tiles() { return Array.from(box.children).filter((e) => e.classList && e.classList.contains('tool')); }
+  function order() { return tiles().map((t) => t.dataset.toolId); }
+  function ghost() { return d.querySelector('.drag-ghost'); }
+  function origin() { return box.querySelector('.tool.drag-origin'); }
+  function center(el) { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  function pe(el, type, x, y) {
+    return el.dispatchEvent(new w.PointerEvent(type, {
+      pointerId: 9, pointerType: 'touch', isPrimary: true,
+      bubbles: true, cancelable: true, clientX: x, clientY: y
+    }));
+  }
+  function tap(el) {
+    el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  }
+  function savedOrder() {
+    try { return JSON.parse(w.localStorage.getItem('ai_router_tool_order_v1') || 'null'); } catch (e) { return 'parse-error'; }
+  }
+  function mount() {
+    w = f.contentWindow;
+    d = f.contentDocument;
+    box = d.getElementById('toolDirectory');
+    return box;
+  }
+  async function waitRender() {
+    for (let i = 0; i < 120; i++) {
+      mount();
+      if (box && box.children.length >= 15) { await sleep(150); return true; }
+      await sleep(100);
+    }
+    return false;
+  }
+  function reload() {
+    return new Promise((res) => {
+      f.addEventListener('load', () => setTimeout(res, 400), { once: true });
+      w.location.reload();
+    });
+  }
+
+  const DEFAULT_ORDER = ['gemini', 'pickle', 'chatgpt', 'claude', 'perplexity', 'grok', 'keyring', 'chatbox', 'notebooklm', 'clovanote', 'genspark', 'aistudio', 'gemini_free', 'shallot', 'muse'];
+
+  async function runSuite() {
+    const mounted = await waitRender();
+    log(mounted && tiles().length === 15, 'T0 그리드 15개 타일 렌더', tiles().length);
+
+    w.localStorage.removeItem('ai_router_tool_order_v1');
+    await reload();
+    await waitRender();
+    log(order().join(',') === DEFAULT_ORDER.join(','), 'T0b 기본 순서로 시작', order().slice(0, 4));
+
+    /* ── T1. 일반 모드: 길게 눌러 끌기 ── */
+    const el = tiles()[0];
+    const c0 = center(el);
+    pe(el, 'pointerdown', c0.x, c0.y);
+    await sleep(160);
+    log(!ghost(), 'T1.1 300ms 전에는 들리지 않음');
+    await sleep(280);
+    const g = ghost();
+    log(!!g, 'T1.2 300ms 지나면 타일이 들림(.drag-ghost)');
+    log(!!origin(), 'T1.3 원래 자리는 점선 자리표시로');
+    log(box.classList.contains('dragging'), 'T1.4 그리드가 dragging 상태');
+    if (g) {
+      const cs = w.getComputedStyle(g);
+      log(/scale\(1\.06\)/.test(g.style.transform), 'T1.5 들린 타일 scale(1.06)', g.style.transform);
+      log(cs.position === 'fixed' && cs.pointerEvents === 'none', 'T1.6 떠 있는 타일은 fixed·pointer-events:none', cs.position + '/' + cs.pointerEvents);
+    }
+    let prevented = null;
+    try {
+      const tmd = new w.TouchEvent('touchmove', { bubbles: true, cancelable: true });
+      w.dispatchEvent(tmd);
+      prevented = tmd.defaultPrevented;
+    } catch (e) { prevented = 'err:' + e.message; }
+    log(prevented === true, 'T1.7 끌기 중 touchmove 기본동작 차단(세로 스크롤 잠금)', String(prevented));
+
+    const before1 = order();
+    const c5 = center(tiles()[5]);
+    for (let i = 1; i <= 8; i++) {
+      pe(el, 'pointermove', c0.x + (c5.x - c0.x) * i / 8, c0.y + (c5.y - c0.y) * i / 8);
+      await sleep(20);
+    }
+    const mid = order();
+    log(mid.join(',') !== before1.join(','), 'T1.8 끄는 동안 실시간으로 자리 이동', mid.slice(0, 6));
+    log(mid[5] === 'gemini', 'T1.9 제미나이가 6번째 칸으로 들어감', mid.slice(0, 6));
+
+    pe(el, 'pointerup', c5.x, c5.y);
+    await sleep(320);
+    log(!ghost(), 'T1.10 손을 떼면 떠 있던 타일 정리');
+    log(!origin(), 'T1.11 자리표시 해제');
+    log(!box.classList.contains('dragging'), 'T1.12 dragging 상태 해제');
+    const after1 = order();
+    log(after1.join(',') === mid.join(','), 'T1.13 놓은 자리 그대로 확정', after1.slice(0, 6));
+    const s1 = savedOrder();
+    log(Array.isArray(s1) && s1.join(',') === after1.join(','), 'T1.14 ai_router_tool_order_v1 즉시 저장', s1 && s1.slice(0, 4));
+
+    await reload();
+    await waitRender();
+    log(order().join(',') === after1.join(','), 'T1.15 새로고침 후에도 순서 유지', order().slice(0, 6));
+
+    /* ── T2. 빠른 탭은 기존대로 앱 열기 ── */
+    const opened = [];
+    const realOpen = w.open;
+    w.open = function (u) { opened.push(String(u)); return null; };
+    const tp = tiles().find((t) => t.dataset.toolId === 'perplexity');
+    const cp = center(tp);
+    pe(tp, 'pointerdown', cp.x, cp.y);
+    await sleep(70);
+    pe(tp, 'pointerup', cp.x, cp.y);
+    tap(tp);
+    await sleep(80);
+    log(opened.length === 1 && /perplexity\.ai/.test(opened[0]), 'T2 빠른 탭은 그대로 앱을 엶', opened[0] || opened);
+    w.open = realOpen;
+
+    /* ── T3. 들리기 전에 움직이면(=스크롤) 끌지 않는다 ── */
+    const t0 = tiles()[0];
+    const b0 = center(t0);
+    const o0 = order();
+    pe(t0, 'pointerdown', b0.x, b0.y);
+    await sleep(40);
+    pe(t0, 'pointermove', b0.x + 4, b0.y + 4);
+    await sleep(20);
+    pe(t0, 'pointermove', b0.x, b0.y + 60);
+    await sleep(40);
+    log(!ghost() && !origin(), 'T3.1 300ms 전에 움직이면 끌기가 시작되지 않음');
+    await sleep(320);
+    log(!ghost(), 'T3.2 타이머도 취소되어 나중에도 들리지 않음');
+    pe(t0, 'pointerup', b0.x, b0.y + 60);
+    await sleep(80);
+    log(order().join(',') === o0.join(','), 'T3.3 순서는 그대로', order().slice(0, 3));
+
+    /* ── T4. ↕️ 순서 모드: 기다림 없이 바로 끌기 ── */
+    const pill = d.getElementById('orderToggleBtn');
+    tap(pill);
+    await sleep(80);
+    log(pill.textContent.trim() === '완료', 'T4.1 순서 모드 진입 · 버튼이 완료', pill.textContent.trim());
+    log(box.classList.contains('reordering'), 'T4.2 reordering 클래스 적용');
+    log(d.getElementById('orderHint').textContent.trim() === '끌어서 옮기기', 'T4.3 안내 문구 변경', d.getElementById('orderHint').textContent.trim());
+
+    const a = tiles()[2];
+    const ca = center(a);
+    const o4 = order();
+    pe(a, 'pointerdown', ca.x, ca.y);
+    await sleep(20);
+    pe(a, 'pointermove', ca.x - 12, ca.y - 6);
+    log(!!ghost(), 'T4.4 순서 모드에서는 6px만 움직여도 즉시 들림', !!ghost());
+    const head = tiles()[0].getBoundingClientRect();
+    const tx = head.left + head.width * 0.2;
+    const ty = head.top + head.height / 2;
+    for (let i = 1; i <= 6; i++) {
+      pe(a, 'pointermove', ca.x + (tx - ca.x) * i / 6, ca.y + (ty - ca.y) * i / 6);
+      await sleep(20);
+    }
+    pe(a, 'pointerup', tx, ty);
+    await sleep(320);
+    const o4b = order();
+    log(o4b[0] === o4[2], 'T4.5 끈 타일이 맨 앞으로', { dragged: o4[2], head: o4b.slice(0, 4) });
+    const s4 = savedOrder();
+    log(Array.isArray(s4) && s4.join(',') === o4b.join(','), 'T4.6 순서 모드에서도 즉시 저장', s4 && s4.slice(0, 4));
+
+    tap(pill);
+    await sleep(80);
+    log(!box.classList.contains('reordering') && pill.textContent.trim() === '↕️ 순서', 'T4.7 완료로 순서 모드 종료', pill.textContent.trim());
+
+    /* ── T5. pointercancel: 상태가 남지 않고 원래 순서로 ── */
+    const c0b = order();
+    const e5 = tiles()[3];
+    const p5 = center(e5);
+    pe(e5, 'pointerdown', p5.x, p5.y);
+    await sleep(350);
+    log(!!ghost(), 'T5.1 일반 모드에서 길게 눌러 들기');
+    const ct = center(tiles()[8]);
+    for (let i = 1; i <= 6; i++) {
+      pe(e5, 'pointermove', p5.x + (ct.x - p5.x) * i / 6, p5.y + (ct.y - p5.y) * i / 6);
+      await sleep(20);
+    }
+    log(order().join(',') !== c0b.join(','), 'T5.2 끄는 동안 자리가 미리 바뀜');
+    pe(e5, 'pointercancel', ct.x, ct.y);
+    await sleep(160);
+    log(!ghost() && !origin() && !box.classList.contains('dragging'), 'T5.3 pointercancel로 끌기 상태 정리');
+    log(order().join(',') === c0b.join(','), 'T5.4 취소하면 원래 순서로 복귀', order().slice(0, 4));
+
+    const opened2 = [];
+    const ro2 = w.open;
+    w.open = function (u) { opened2.push(String(u)); return null; };
+    const g2 = tiles().find((t) => t.dataset.toolId === 'grok');
+    const cg = center(g2);
+    pe(g2, 'pointerdown', cg.x, cg.y);
+    await sleep(70);
+    pe(g2, 'pointerup', cg.x, cg.y);
+    tap(g2);
+    await sleep(80);
+    log(opened2.length === 1 && /grok\.com/.test(opened2[0]), 'T5.5 취소 뒤에도 탭은 정상 동작', opened2[0] || opened2);
+    w.open = ro2;
+
+    /* ── T6. 마무리 상태 ── */
+    const hs = { scrollWidth: d.documentElement.scrollWidth, innerWidth: w.innerWidth };
+    log(hs.scrollWidth <= hs.innerWidth + 1, 'T6.1 가로 스크롤 없음', hs);
+    log(!!/\bdragging\b/.test(box.className) && !ghost(), 'T6.2 끌기 상태 잔류 없음', box.className);
+
+    w.localStorage.removeItem('ai_router_tool_order_v1');
+    await reload();
+    await waitRender();
+    lines.push('SUMMARY passed=' + pass + ' failed=' + fail);
+    out.textContent = lines.join('\n');
+  }
+
+  async function runDemo() {
+    await waitRender();
+    w.localStorage.removeItem('ai_router_tool_order_v1');
+    await sleep(200);
+    const el = tiles()[1];
+    const r = el.getBoundingClientRect();
+    const c = center(el);
+    f.style.height = (r.bottom + 420) + 'px';
+    pe(el, 'pointerdown', c.x, c.y);
+    await sleep(360);
+    const t = center(tiles()[5]);
+    for (let i = 1; i <= 8; i++) {
+      pe(el, 'pointermove', c.x + (t.x - c.x) * i / 8, c.y + (t.y - c.y) * i / 8);
+      await sleep(30);
+    }
+    lines.push('DEMO held mid-drag · ghost=' + !!ghost() + ' origin=' + !!origin());
+    out.textContent = lines.join('\n');
+  }
+
+  (demo ? runDemo() : runSuite()).catch((e) => {
+    lines.push('HARNESS ERROR ' + (e && e.message));
+    out.textContent = lines.join('\n');
+  });
+</script>
+</body>
+</html>
