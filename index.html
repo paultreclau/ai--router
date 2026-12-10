@@ -205,14 +205,25 @@
       transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.18s ease;
     }
     .tool:active { transform: scale(0.96); }
+    .tool { touch-action: manipulation; }
     .tools.reordering { -webkit-user-select: none; user-select: none; }
-    .tools.reordering .tool { cursor: pointer; }
+    .tools.reordering .tool { cursor: grab; touch-action: none; }
     .tools.reordering .tool:active { transform: none; }
-    .tool.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(10, 132, 255, 0.28);
+    .tools.dragging { -webkit-user-select: none; user-select: none; }
+    .tools.dragging .tool { transition: none; }
+    .tool.drag-origin {
+      opacity: 0.34; transform: none !important;
+      background: var(--accent-soft); border: 1px dashed var(--accent);
+      box-shadow: none;
     }
-    .tool.selected .nm { color: var(--accent); }
+    .drag-ghost {
+      position: fixed; left: 0; top: 0; margin: 0; z-index: 90;
+      pointer-events: none; will-change: transform; transform-origin: 0 0;
+      transition: none;
+      border-color: rgba(10, 132, 255, 0.5);
+      box-shadow: 0 22px 46px rgba(10, 16, 32, 0.34), 0 4px 12px rgba(10, 16, 32, 0.2);
+    }
+    .drag-ghost.dropping { transition: transform 0.16s cubic-bezier(0.22, 0.7, 0.3, 1); }
     @keyframes toolFlash {
       0% { box-shadow: 0 0 0 3px var(--accent), 0 0 22px rgba(10, 132, 255, 0.5); }
       100% { box-shadow: 0 0 0 0 rgba(10, 132, 255, 0); }
@@ -444,7 +455,7 @@
       <div class="sec">
         <b>보유 AI 15</b>
         <div class="sec-tools">
-          <span id="orderHint">눌러서 바로 열기</span>
+          <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
         </div>
       </div>
@@ -800,24 +811,24 @@
       try { localStorage.setItem(TOOL_ORDER_KEY, JSON.stringify(toolOrder)); } catch {}
     }
 
-    /* ── 그리드에서 바로 순서 바꾸기 ── */
-    let reorderMode = false;
-    let reorderSelId = null;
-    let suppressToolClick = false;
+    /* ── 그리드에서 바로 순서 바꾸기 (누르고 끌기 · Pointer Events) ── */
+    const PRESS_MS = 300;        /* 일반 모드: 이만큼 누르고 있으면 타일이 들린다 */
+    const PRESS_CANCEL_PX = 8;   /* 들리기 전에 이만큼 움직이면 스크롤로 보고 취소 */
+    const REORDER_DRAG_PX = 6;   /* 순서 모드: 이만큼만 움직여도 기다림 없이 바로 끌기 */
 
-    function paintReorderSelection() {
-      const box = $("toolDirectory");
-      if (!box) return;
-      box.querySelectorAll(".tool").forEach((el) => {
-        const on = reorderMode && !!reorderSelId && el.dataset.toolId === reorderSelId;
-        el.classList.toggle("selected", on);
-        if (reorderMode) el.setAttribute("aria-pressed", on ? "true" : "false");
-        else el.removeAttribute("aria-pressed");
-      });
-    }
+    let reorderMode = false;
+    let suppressClickUntil = 0;
+    let drag = null;
+    let pressTimer = null;
+    let pressTile = null;
+    let pressPointerId = null;
+    let pressX = 0;
+    let pressY = 0;
+
+    function toolBox() { return $("toolDirectory"); }
 
     function renderDirectory() {
-      const box = $("toolDirectory");
+      const box = toolBox();
       if (!box) return;
       box.classList.toggle("reordering", reorderMode);
       box.innerHTML = toolOrder.map((id) => {
@@ -827,12 +838,11 @@
           <span class="nm">${t.label}</span>
         </button>`;
       }).join("");
-      paintReorderSelection();
     }
 
     function setReorderMode(on) {
+      if (drag) finishDrag(false, "mode");
       reorderMode = !!on;
-      reorderSelId = null;
       const btn = $("orderToggleBtn");
       const hint = $("orderHint");
       if (btn) {
@@ -840,39 +850,10 @@
         btn.textContent = reorderMode ? "완료" : "↕️ 순서";
         btn.title = reorderMode ? "순서 편집 끝내기" : "순서 바꾸기";
       }
-      if (hint) hint.textContent = reorderMode ? "타일 2개를 차례로 탭" : "눌러서 바로 열기";
-      renderDirectory();
-      if (reorderMode) showToast("순서 편집 — 타일 2개를 차례로 탭");
-    }
-
-    function moveToolTo(id, toIndex) {
-      const from = toolOrder.indexOf(id);
-      if (from < 0) return -1;
-      const to = Math.max(0, Math.min(toolOrder.length - 1, toIndex));
-      if (from === to) return -1;
-      toolOrder.splice(from, 1);
-      toolOrder.splice(to, 0, id);
-      saveToolOrder();
-      renderDirectory();
-      renderOrderEditor();
-      return to;
-    }
-
-    function selectReorderTile(id) {
-      if (!TOOLS[id]) return;
-      if (reorderSelId === id) { reorderSelId = null; paintReorderSelection(); return; }
-      if (!reorderSelId) { reorderSelId = id; paintReorderSelection(); return; }
-      const movedId = reorderSelId;
-      const targetIndex = toolOrder.indexOf(id);
-      reorderSelId = null;
-      const at = moveToolTo(movedId, targetIndex);
-      if (at < 0) { paintReorderSelection(); return; }
-      const el = $("toolDirectory")?.querySelector(`.tool[data-tool-id="${movedId}"]`);
-      if (el) {
-        el.classList.add("moved");
-        setTimeout(() => el.classList.remove("moved"), 650);
-      }
-      showToast(`${TOOLS[movedId].label} → ${at + 1}번째`);
+      if (hint) hint.textContent = reorderMode ? "끌어서 옮기기" : "길게 눌러 순서 이동";
+      const box = toolBox();
+      if (box) box.classList.toggle("reordering", reorderMode);
+      if (reorderMode) showToast("순서 편집 — 타일을 끌어서 옮기세요");
     }
 
     function renderOrderEditor() {
@@ -885,14 +866,199 @@
       </div>`).join("");
     }
 
+    /* ── 끌기 본체 ── */
+    function startDrag(tile, pointerId, x, y) {
+      const box = toolBox();
+      if (!box || drag || !tile || !box.contains(tile)) return;
+      const r = tile.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+
+      const ghost = tile.cloneNode(true);
+      ghost.classList.add("drag-ghost");
+      ghost.removeAttribute("data-tool-id");
+      ghost.removeAttribute("aria-pressed");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.style.width = Math.round(r.width) + "px";
+      ghost.style.height = Math.round(r.height) + "px";
+      ghost.style.transform = `translate3d(${r.left}px, ${r.top}px, 0) scale(1.06)`;
+      document.body.appendChild(ghost);
+
+      drag = {
+        el: tile,
+        ghost,
+        pointerId,
+        startX: x,
+        startY: y,
+        left: r.left,
+        top: r.top,
+        fromIndex: toolOrder.indexOf(tile.dataset.toolId),
+        snapshot: toolOrder.slice(),
+        moved: false
+      };
+      tile.classList.add("drag-origin");
+      box.classList.add("dragging");
+      suppressClickUntil = Date.now() + 800;
+      try { tile.setPointerCapture(pointerId); } catch {}
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
+    }
+
+    /* 손가락을 따라오는 타일 + 지나가는 자리로 실시간 이동 */
+    function moveDrag(x, y) {
+      const box = toolBox();
+      if (!drag || !box) return;
+      const gx = drag.left + (x - drag.startX);
+      const gy = drag.top + (y - drag.startY);
+      drag.ghost.style.transform = `translate3d(${gx}px, ${gy}px, 0) scale(1.06)`;
+
+      const others = Array.prototype.slice.call(box.children)
+        .filter((el) => el !== drag.el && el.classList && el.classList.contains("tool"));
+      /* 읽기 순서 기준으로 손가락이 들어갈 자리(인덱스)를 찾는다 */
+      let idx = others.length;
+      for (let i = 0; i < others.length; i++) {
+        const r = others[i].getBoundingClientRect();
+        if (y < r.top) { idx = i; break; }
+        if (y > r.bottom) continue;
+        if (x < r.left + r.width / 2) { idx = i; break; }
+      }
+      if (Array.prototype.indexOf.call(box.children, drag.el) !== idx) {
+        box.insertBefore(drag.el, others[idx] || null);
+        drag.moved = true;
+      }
+    }
+
+    function finishDrag(commit, reason) {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      const box = toolBox();
+      if (box) box.classList.remove("dragging");
+      try { d.el.releasePointerCapture(d.pointerId); } catch {}
+
+      if (!commit) {
+        /* 취소: 들기 전 순서로 되돌린다 */
+        toolOrder = d.snapshot.slice();
+        saveToolOrder();
+        d.ghost.remove();
+        renderDirectory();
+        renderOrderEditor();
+        if (reason === "cancel") showToast("순서를 되돌렸어요");
+        return;
+      }
+
+      /* 놓은 자리를 그대로 순서로 확정하고 바로 저장 */
+      const ids = Array.prototype.slice.call(box ? box.children : [])
+        .map((el) => el.dataset && el.dataset.toolId)
+        .filter((id) => id && TOOLS[id]);
+      const missing = Object.keys(TOOLS).filter((id) => ids.indexOf(id) < 0);
+      toolOrder = ids.concat(missing);
+      saveToolOrder();
+      renderOrderEditor();
+
+      const tileId = d.el.dataset.toolId;
+      const at = toolOrder.indexOf(tileId);
+      const changed = at >= 0 && at !== d.fromIndex;
+      let target = d.el.getBoundingClientRect();
+      d.ghost.classList.add("dropping");
+      d.ghost.style.transform = `translate3d(${target.left}px, ${target.top}px, 0) scale(1)`;
+      setTimeout(() => {
+        d.ghost.remove();
+        if (box && box.contains(d.el)) d.el.classList.remove("drag-origin");
+        if (changed) {
+          d.el.classList.add("moved");
+          setTimeout(() => { if (d.el.isConnected) d.el.classList.remove("moved"); }, 650);
+          showToast(`${TOOLS[tileId].label} → ${at + 1}번째`);
+        } else if (!d.moved) {
+          showToast("끌어서 옮길 자리로 이동하세요");
+        }
+      }, 170);
+    }
+
+    function clearPress() {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      pressTile = null;
+      pressPointerId = null;
+    }
+
+    (function bindTileDrag() {
+      const box = toolBox();
+      if (!box) return;
+
+      /* 1) 타일을 누르면 준비 — 일반 모드는 300ms 기다렸다가, 순서 모드는 움직이면 바로 */
+      box.addEventListener("pointerdown", (e) => {
+        if (drag) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const tile = e.target.closest(".tool");
+        if (!tile || !box.contains(tile)) return;
+        suppressClickUntil = 0; /* 새 제스처는 정상 탭으로 시작 */
+        pressTile = tile;
+        pressPointerId = e.pointerId;
+        pressX = e.clientX;
+        pressY = e.clientY;
+        if (pressTimer) clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          const t = pressTile;
+          pressTile = null;
+          if (t) startDrag(t, pressPointerId, pressX, pressY);
+        }, PRESS_MS);
+      }, { passive: true });
+
+      /* 2) 움직임 — 끌기 중이면 따라오게, 아직이면 취소할지 판단 */
+      window.addEventListener("pointermove", (e) => {
+        if (drag) {
+          if (e.pointerId === drag.pointerId) moveDrag(e.clientX, e.clientY);
+          return;
+        }
+        if (!pressTile || e.pointerId !== pressPointerId) return;
+        const dist = Math.hypot(e.clientX - pressX, e.clientY - pressY);
+        if (reorderMode) {
+          if (dist > REORDER_DRAG_PX) {
+            const t = pressTile;
+            const id = pressPointerId;
+            const sx = pressX;
+            const sy = pressY;
+            clearPress();
+            startDrag(t, id, sx, sy);
+          }
+        } else if (dist > PRESS_CANCEL_PX) {
+          clearPress(); /* 스크롤 의도로 보고 양보 */
+        }
+      }, { passive: true });
+
+      /* 3) 손을 떼면 그 자리에 확정, 취소되면 원래대로 */
+      window.addEventListener("pointerup", (e) => {
+        if (drag && e.pointerId === drag.pointerId) { finishDrag(true, "up"); return; }
+        if (pressTile && e.pointerId === pressPointerId) clearPress();
+      }, { passive: true });
+
+      window.addEventListener("pointercancel", (e) => {
+        if (drag && e.pointerId === drag.pointerId) { finishDrag(false, "cancel"); return; }
+        clearPress();
+      }, { passive: true });
+
+      /* 4) 끌고 있는 동안에는 세로 스크롤·당겨서 새로고침을 막는다 */
+      window.addEventListener("touchmove", (e) => {
+        if (!drag) return;
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      window.addEventListener("scroll", () => { if (!drag) clearPress(); }, { passive: true, capture: true });
+      window.addEventListener("blur", () => { clearPress(); if (drag) finishDrag(false, "blur"); });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) return;
+        clearPress();
+        if (drag) finishDrag(false, "hidden");
+      });
+      box.addEventListener("contextmenu", (e) => {
+        if (drag || pressTile || reorderMode) e.preventDefault();
+      });
+    })();
+
     $("toolDirectory").addEventListener("click", (e) => {
       const btn = e.target.closest(".tool");
       if (!btn || !btn.dataset.toolId) return;
-      if (suppressToolClick) {
-        suppressToolClick = false;
-        if (e.detail > 0) return; /* 꾹 누른 손을 뗀 클릭만 무시하고 키보드 클릭은 통과 */
-      }
-      if (reorderMode) { selectReorderTile(btn.dataset.toolId); return; }
+      if (Date.now() < suppressClickUntil) return; /* 끌고 난 뒤 따라오는 클릭은 삼킨다 */
+      if (reorderMode) { showToast("타일을 끌어서 옮기세요"); return; }
       openToolSmart(btn.dataset.toolId);
     });
 
@@ -902,36 +1068,6 @@
         if (e.key === "Escape" && reorderMode) setReorderMode(false);
       });
     }
-
-    /* 타일을 450ms 꾹 누르면 순서 편집 모드 */
-    (function bindToolLongPress() {
-      const box = $("toolDirectory");
-      if (!box) return;
-      let timer = null, sx = 0, sy = 0;
-      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-      box.addEventListener("pointerdown", (e) => {
-        suppressToolClick = false; /* 새 제스처는 항상 정상 탭으로 시작 */
-        if (reorderMode) return;
-        if (e.pointerType === "mouse" && e.button !== 0) return;
-        if (!e.target.closest(".tool")) return;
-        sx = e.clientX; sy = e.clientY;
-        cancel();
-        timer = setTimeout(() => {
-          timer = null;
-          suppressToolClick = true; /* 꾹 누른 손을 떼며 생기는 클릭만 삼킨다 */
-          try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
-          setReorderMode(true);
-        }, 450);
-      }, { passive: true });
-      box.addEventListener("pointermove", (e) => {
-        if (!timer) return;
-        if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
-      }, { passive: true });
-      box.addEventListener("pointerup", cancel, { passive: true });
-      box.addEventListener("pointercancel", cancel, { passive: true });
-      window.addEventListener("scroll", cancel, { passive: true, capture: true });
-      box.addEventListener("contextmenu", (e) => { if (reorderMode || timer) e.preventDefault(); });
-    })();
 
     if ($("orderList")) {
       $("orderList").addEventListener("click", (e) => {
