@@ -208,7 +208,7 @@
     .ai-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 9px 0 0; }
     .reason { margin: 7px 0 12px; font-size: 13px; color: var(--text-2); line-height: 1.55; }
     .prompt-box {
-      width: 100%; min-height: 130px; max-height: 280px; padding: 13px 14px;
+      width: 100%; min-height: 130px; max-height: 46vh; padding: 13px 14px;
       border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14);
       background: var(--code); color: #f2f2f7;
       font-family: inherit; font-size: 16px; line-height: 1.6;
@@ -845,7 +845,7 @@
       el.value = withBaseline(lastPromptRaw);
       const fit = () => {
         el.style.height = "auto";
-        el.style.height = Math.min(280, Math.max(120, el.scrollHeight + 6)) + "px";
+        el.style.height = Math.min(Math.round(window.innerHeight * 0.46), Math.max(130, el.scrollHeight + 6)) + "px";
       };
       fit();
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(fit);
@@ -1166,6 +1166,8 @@
         ? normalizeGeminiModel(s.models[s.provider])
         : (s.models[s.provider] || "qwen3.8-27b-uncensored:free");
       $("extraAiInput").value = s.extraAi || "";
+      const orderBox = $("orderList");
+      if (orderBox && orderBox.parentElement) orderBox.parentElement.open = false;
       renderOrderEditor();
       $("settingsDialog").showModal();
     }
