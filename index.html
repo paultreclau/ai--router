@@ -122,11 +122,15 @@
       min-height: 136px; max-height: 224px; resize: none; outline: none; padding: 0 2px;
     }
     #goalInput::placeholder { color: var(--text-3); }
-    .row {
+    .baseline-card {
       display: flex; align-items: center; gap: 8px;
-      margin-top: 10px; padding-top: 11px; border-top: 1px solid var(--hairline);
+      margin: 16px 0 12px; padding: 13px 16px;
     }
-    .row .lbl { font-size: 12.5px; font-weight: 650; color: var(--text-2); margin-right: auto; }
+    .baseline-card .lbl {
+      flex: 1 1 auto; min-width: 0;
+      font-size: 12.5px; font-weight: 650; color: var(--text-2);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .linkbtn {
       border: 0; background: none; color: var(--accent); font-family: inherit;
       font-size: 12px; font-weight: 700; padding: 8px 4px; cursor: pointer;
@@ -369,14 +373,6 @@
       <div class="glass card">
         <div id="privacyAlert" class="privacy hidden">⚠️ 개인정보가 보여요. 외부 AI 대신 피클에 맡기는 걸 권합니다.</div>
         <textarea id="goalInput" rows="4" placeholder="무엇을 할까요? (예: 당근 판매글, 최저가 비교)"></textarea>
-        <div class="row">
-          <span class="lbl">📌 내 기준선 포함</span>
-          <label class="switch">
-            <input type="checkbox" id="baselineToggle" aria-label="기준선 포함" />
-            <span class="track"><i></i></span>
-          </label>
-          <button type="button" class="linkbtn" id="baselineEditBtn">수정</button>
-        </div>
         <div class="acts">
           <button type="button" class="act" id="directBtn">💬 즉시 답변</button>
           <button type="button" class="act primary" id="recommendBtn">✨ 추천 &amp; 복사</button>
@@ -416,7 +412,16 @@
       <div class="sec"><b>보유 AI 15</b><span>눌러서 바로 열기</span></div>
       <div class="tools" id="toolDirectory"></div>
 
-      <details class="glass" id="historyCard" style="margin-top:16px;">
+      <div class="glass baseline-card" id="baselineCard">
+        <span class="lbl">📌 내 기준선 포함</span>
+        <label class="switch">
+          <input type="checkbox" id="baselineToggle" aria-label="기준선 포함" />
+          <span class="track"><i></i></span>
+        </label>
+        <button type="button" class="linkbtn" id="baselineEditBtn">수정</button>
+      </div>
+
+      <details class="glass" id="historyCard">
         <summary><span>🕒 최근 기록 (<span id="historyCount">0</span>)</span><span class="chev">⌄</span></summary>
         <div class="details-body">
           <div id="historyList"></div>
