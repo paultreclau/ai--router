@@ -86,7 +86,7 @@
     .wrap {
       max-width: 520px;
       margin: 0 auto;
-      padding: calc(10px + env(safe-area-inset-top)) 16px calc(104px + env(safe-area-inset-bottom));
+      padding: calc(10px + env(safe-area-inset-top)) 16px calc(116px + env(safe-area-inset-bottom));
     }
     .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px 18px; }
     .top h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; }
@@ -323,25 +323,30 @@
     }
     .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 
+    /* 하단 고정바 (플로팅 → 풀폭 고정) */
     .tabbar {
-      position: fixed; left: 50%; transform: translateX(-50%);
-      bottom: calc(12px + env(safe-area-inset-bottom));
-      display: flex; gap: 3px; padding: 5px; border-radius: 999px;
-      max-width: calc(100% - 24px);
+      position: fixed; left: 0; right: 0; bottom: 0; width: 100%;
+      display: flex; gap: 8px; justify-content: center; align-items: center;
+      padding: 7px 12px calc(7px + env(safe-area-inset-bottom));
+      border-radius: 0;
       background: var(--glass);
       -webkit-backdrop-filter: blur(30px) saturate(180%);
       backdrop-filter: blur(30px) saturate(180%);
-      border: 1px solid var(--glass-line);
-      box-shadow: var(--tab-shadow);
+      border: 0; border-top: 1px solid var(--hairline);
+      box-shadow: 0 -8px 26px rgba(20, 20, 30, 0.07);
       z-index: 60;
     }
     .tab {
+      flex: 1 1 0; min-width: 0; max-width: 240px; height: 42px;
       border: 0; background: transparent; font-family: inherit;
-      font-size: 13px; font-weight: 700; color: var(--text-2);
-      padding: 9px 20px; border-radius: 999px; cursor: pointer; white-space: nowrap;
-      transition: background 0.2s ease, color 0.2s ease;
+      font-size: 13.5px; font-weight: 700; color: var(--text-2);
+      padding: 0 12px; border-radius: 14px; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
     }
+    .tab:active { transform: scale(0.97); }
     .tab.active { background: var(--accent); color: #fff; }
+    html[data-theme="dark"] .tabbar { box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.55); }
 
     .toast {
       position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom));
