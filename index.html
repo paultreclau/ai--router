@@ -91,6 +91,13 @@
     .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px 18px; }
     .top h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; }
     .icons { display: flex; gap: 6px; }
+    .pull-ind {
+      height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      font-size: 11.5px; font-weight: 650; color: var(--text-3);
+      letter-spacing: -0.01em;
+      transition: height 0.15s ease, color 0.15s ease;
+    }
+    .pull-ind.armed { color: var(--accent); }
     .ic {
       width: 34px; height: 34px; border-radius: 50%;
       border: 1px solid var(--glass-line); background: var(--glass); color: var(--text);
@@ -383,6 +390,29 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn.primary { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #fff; border: 0; }
+    .btn.wide { width: 100%; }
+    .sep { border: 0; border-top: 1px solid var(--hairline); margin: 14px 0 12px; }
+    .seg {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+      padding: 4px; border-radius: 13px; border: 1px solid var(--glass-line);
+      background: var(--surface-2);
+    }
+    .seg button {
+      height: 38px; border: 0; border-radius: 10px; background: transparent;
+      color: var(--text-2); font-family: inherit; font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .seg button:active { transform: none; }
+    .seg button[aria-pressed="true"] {
+      background: var(--glass); color: var(--text);
+      box-shadow: 0 1px 3px rgba(20, 20, 30, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    html[data-theme="dark"] .seg button[aria-pressed="true"] {
+      background: rgba(120, 120, 128, 0.42);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn-row + .btn-row { margin-top: 8px; }
     #baselineText, #textSheetText {
@@ -411,8 +441,6 @@
     <header class="top">
       <h1>AI 라우터</h1>
       <div class="icons">
-        <button class="ic" id="themeBtn" title="테마" aria-label="테마">◐</button>
-        <button class="ic" id="headerReloadBtn" title="새로고침" aria-label="새로고침">🔄</button>
         <button class="ic" id="openSettings" title="설정" aria-label="설정">⚙️</button>
       </div>
     </header>
@@ -533,6 +561,17 @@
   <!-- ══════════ 설정 ══════════ -->
   <dialog id="settingsDialog">
     <h3>⚙️ 설정</h3>
+    <div class="field" style="margin-bottom:10px;">
+      <label>테마</label>
+      <div class="seg" id="themeSeg" role="group" aria-label="테마 전환">
+        <button type="button" data-theme-mode="auto" aria-pressed="true">◐ 기기</button>
+        <button type="button" data-theme-mode="light" aria-pressed="false">☀︎ 라이트</button>
+        <button type="button" data-theme-mode="dark" aria-pressed="false">☾ 다크</button>
+      </div>
+    </div>
+    <button type="button" class="btn wide" id="refreshAppBtn">🔄 앱 전체 새로고침 (최신 반영)</button>
+    <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
+    <hr class="sep" />
     <p class="hint" style="margin:0 0 12px;">API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
     <div class="field">
       <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;">
@@ -1410,6 +1449,16 @@
       return false;
     }
 
+    function hardRefresh() {
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+        sessionStorage.setItem("ai_router_reloaded", "1");
+      } catch {}
+      const u = new URL(location.href);
+      u.searchParams.set("v", String(Date.now()));
+      location.replace(u.toString());
+    }
+
     /* ═══════════════ 설정 ═══════════════ */
     function getSavedSettings() {
       let saved = {};
@@ -1519,15 +1568,7 @@
       }
     });
 
-    $("headerReloadBtn").addEventListener("click", () => {
-      try {
-        localStorage.removeItem(DRAFT_KEY);
-        sessionStorage.setItem("ai_router_reloaded", "1");
-      } catch {}
-      const u = new URL(location.href);
-      u.searchParams.set("v", String(Date.now()));
-      location.replace(u.toString());
-    });
+    $("refreshAppBtn").addEventListener("click", hardRefresh);
     try {
       if (sessionStorage.getItem("ai_router_reloaded") === "1") {
         sessionStorage.removeItem("ai_router_reloaded");
@@ -1802,21 +1843,30 @@
     });
 
     /* ═══════════════ 테마 / 탭 ═══════════════ */
-    const THEME_CYCLE = { auto: "light", light: "dark", dark: "auto" };
-    const THEME_GLYPH = { auto: "◐", light: "☀︎", dark: "☾" };
+    const THEME_MODES = ["auto", "light", "dark"];
     function readThemeMode() {
-      try { return localStorage.getItem(THEME_KEY) || "auto"; } catch { return "auto"; }
+      let m = "auto";
+      try { m = localStorage.getItem(THEME_KEY) || "auto"; } catch {}
+      return THEME_MODES.indexOf(m) >= 0 ? m : "auto";
+    }
+    function syncThemeSeg() {
+      const mode = readThemeMode();
+      document.querySelectorAll("#themeSeg [data-theme-mode]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.dataset.themeMode === mode));
+      });
     }
     function applyTheme(mode) {
       const dark = mode === "dark" || (mode !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
       const meta = $("themeColor");
       if (meta) meta.setAttribute("content", dark ? "#000000" : "#f2f2f7");
-      const btn = $("themeBtn");
-      if (btn) btn.textContent = THEME_GLYPH[mode] || "◐";
+      syncThemeSeg();
     }
-    $("themeBtn").addEventListener("click", () => {
-      const next = THEME_CYCLE[readThemeMode()] || "auto";
+    $("themeSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme-mode]");
+      if (!btn) return;
+      const next = btn.dataset.themeMode;
+      if (THEME_MODES.indexOf(next) < 0) return;
       try { localStorage.setItem(THEME_KEY, next); } catch {}
       applyTheme(next);
       showToast(next === "auto" ? "테마: 기기 설정" : next === "light" ? "테마: 라이트" : "테마: 다크");
@@ -1868,38 +1918,76 @@
       } catch {}
     })();
 
+    function clearComposer() {
+      const el = $("goalInput");
+      const had = !!el.value.trim();
+      el.value = "";
+      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      checkPrivacyWarning("");
+      autoGrowGoalInput();
+      let closed = false;
+      if (!$("resultCard").classList.contains("hidden")) { $("resultCard").classList.add("hidden"); closed = true; }
+      if (!$("directAnswerCard").classList.contains("hidden")) { $("directAnswerCard").classList.add("hidden"); closed = true; }
+      showToast(had ? "🧹 입력창을 비웠어요" : closed ? "🧹 결과를 비웠어요" : "비울 내용이 없어요");
+    }
+
     (function initPullToClear() {
-      let startY = 0, pulling = false, dist = 0;
+      const THRESHOLD = 70;
+      let startY = 0, startX = 0, pulling = false, dist = 0;
       const ind = document.createElement("div");
-      ind.style.cssText = "height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:650;color:var(--text-3);transition:height .15s ease;";
+      ind.className = "pull-ind";
       const wrapEl = document.querySelector(".wrap");
       const header = document.querySelector(".top");
       if (wrapEl && header) wrapEl.insertBefore(ind, header.nextSibling);
+
+      function collapse() {
+        dist = 0;
+        ind.style.height = "0px";
+        ind.textContent = "";
+        ind.classList.remove("armed");
+      }
+      function canStart(e) {
+        if (e.touches.length !== 1) return false;
+        if (window.scrollY > 1) return false;
+        if (document.querySelector("dialog[open]")) return false;
+        const t = e.target;
+        if (!t || !t.closest) return false;
+        if (t.closest("#toolDirectory") || t.closest(".drag-ghost")) return false;
+        const ta = t.closest("textarea");
+        if (ta && ta.scrollTop > 0) return false;
+        return true;
+      }
       document.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1 || window.scrollY > 2) { pulling = false; return; }
-        if (e.target.closest("#toolDirectory") || e.target.closest("#resPrompt") || e.target.closest("textarea")) { pulling = false; return; }
-        startY = e.touches[0].clientY; pulling = true; dist = 0;
+        if (!canStart(e)) { pulling = false; dist = 0; return; }
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+        pulling = true;
+        dist = 0;
       }, { passive: true });
       document.addEventListener("touchmove", (e) => {
-        if (!pulling || !e.touches.length) return;
+        if (!pulling || e.touches.length !== 1) return;
         const dy = e.touches[0].clientY - startY;
-        if (dy <= 0 || window.scrollY > 2) { dist = 0; ind.style.height = "0px"; return; }
+        const dx = e.touches[0].clientX - startX;
+        if (dy <= 0 || window.scrollY > 1 || Math.abs(dx) > Math.abs(dy) || document.querySelector('.drag-ghost')) {
+          collapse();
+          return;
+        }
         dist = dy;
-        ind.style.height = Math.min(34, Math.round(dy * 0.4)) + "px";
-        ind.textContent = dy >= 70 ? "✨ 놓으면 입력창을 비웁니다" : "↓ 당겨서 입력창 비우기";
+        ind.style.height = Math.min(34, Math.round(dy * 0.42)) + "px";
+        ind.textContent = dy >= THRESHOLD ? "🧹 놓으면 입력창을 비웁니다" : "↓ 당겨서 입력창 비우기";
+        ind.classList.toggle("armed", dy >= THRESHOLD);
       }, { passive: true });
       document.addEventListener("touchend", () => {
         if (!pulling) return;
+        const travelled = dist;
         pulling = false;
-        ind.style.height = "0px";
-        if (dist >= 70) {
-          $("goalInput").value = "";
-          try { localStorage.removeItem(DRAFT_KEY); } catch {}
-          checkPrivacyWarning("");
-          autoGrowGoalInput();
-          showToast("🧹 입력창을 비웠어요");
-        }
-        dist = 0;
+        collapse();
+        if (travelled >= THRESHOLD) clearComposer();
+      });
+      document.addEventListener("touchcancel", () => {
+        if (!pulling) return;
+        pulling = false;
+        collapse();
       });
     })();
 
