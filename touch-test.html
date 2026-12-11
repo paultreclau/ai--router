@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>harness</title>
+<style>
+  body { margin: 0; font: 12px/1.5 ui-monospace, monospace; background: #fff; }
+  #frame { width: 390px; height: 844px; border: 1px solid #ccc; display: block; }
+  #out { white-space: pre-wrap; padding: 8px; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="./index.html?harness=1"></iframe>
+<pre id="out">pending</pre>
+<script>
+(function () {
+  var out = [];
+  var started = false;
+  function log(k, v) { out.push(k + " = " + JSON.stringify(v)); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var frame = document.getElementById("frame");
+
+  function touch(w, el, type, y, target) {
+    var T = w.Touch;
+    var list = type === "touchend" ? [] : [new T({ identifier: 1, target: el, clientX: 120, clientY: y, pageX: 120, pageY: y, screenX: 120, screenY: y })];
+    var ev = new w.TouchEvent(type, { bubbles: true, cancelable: true, touches: list, targetTouches: list, changedTouches: list });
+    (target || el).dispatchEvent(ev);
+  }
+
+  async function run() {
+    var d = frame.contentDocument, w = frame.contentWindow;
+    var q = function (s) { return d.querySelector(s); };
+    var qa = function (s) { return Array.prototype.slice.call(d.querySelectorAll(s)); };
+    try {
+      await sleep(700);
+      log("t1.headerIcons", qa(".top .ic").map(function (b) { return b.id; }));
+      log("t1.tabbarGone", !q(".tabbar"));
+      log("t1.hubEntryText", q("#openHubBtn") ? q("#openHubBtn").textContent.trim() : null);
+      log("t1.startsRouter", q("#view-router").classList.contains("active") && !q("#view-hub").classList.contains("active"));
+      log("t1.tools", qa("#toolDirectory .tool").length);
+      log("t1.pullInd", !!q(".pull-ind"));
+      log("t1.wrapPadBottom", w.getComputedStyle(q(".wrap")).paddingBottom);
+      log("t1.innerWidth", w.innerWidth);
+
+      q("#openHubBtn").click();
+      await sleep(150);
+      log("t2.hubOpens", q("#view-hub").classList.contains("active") && !q("#view-router").classList.contains("active"));
+      log("t2.backBtnText", q("#backToRouterBtn") ? q("#backToRouterBtn").textContent.trim() : null);
+      q("#backToRouterBtn").click();
+      await sleep(150);
+      log("t2.backWorks", q("#view-router").classList.contains("active") && !q("#view-hub").classList.contains("active"));
+
+      q("#openSettings").click();
+      await sleep(180);
+      log("t3.dialogOpen", q("#settingsDialog").open);
+      log("t3.segModes", qa("#themeSeg [data-theme-mode]").map(function (b) { return b.dataset.themeMode; }));
+      log("t3.refreshBtnText", q("#refreshAppBtn") ? q("#refreshAppBtn").textContent.trim() : null);
+      q('#themeSeg [data-theme-mode="light"]').click();
+      await sleep(100);
+      log("t3.themeLight", d.documentElement.getAttribute("data-theme"));
+      q('#themeSeg [data-theme-mode="dark"]').click();
+      await sleep(100);
+      log("t3.themeDark", d.documentElement.getAttribute("data-theme"));
+      log("t3.darkPressed", q('#themeSeg [data-theme-mode="dark"]').getAttribute("aria-pressed"));
+      q("#closeSettings").click();
+      await sleep(100);
+      log("t3.dialogClosed", !q("#settingsDialog").open);
+
+      var ta = q("#goalInput");
+      ta.focus();
+      ta.value = "당근 판매글 작성 테스트";
+      ta.dispatchEvent(new w.Event("input", { bubbles: true }));
+      await sleep(80);
+      touch(w, ta, "touchstart", 300, ta);
+      touch(w, ta, "touchmove", 380, d);
+      await sleep(40);
+      var ind = q(".pull-ind");
+      log("t4.indBelow", ind.textContent);
+      touch(w, ta, "touchmove", 400, d);
+      await sleep(40);
+      log("t4.indArmed", ind.textContent);
+      log("t4.indHeight", ind.style.height);
+      touch(w, ta, "touchend", 400, d);
+      await sleep(200);
+      log("t4.valueAfterPull", ta.value);
+      log("t4.toast", q("#toast").textContent);
+      log("t4.indReset", ind.style.height);
+
+      ta.value = "짧게 당김";
+      ta.dispatchEvent(new w.Event("input", { bubbles: true }));
+      touch(w, ta, "touchstart", 300, ta);
+      touch(w, ta, "touchmove", 340, d);
+      touch(w, ta, "touchend", 340, d);
+      await sleep(150);
+      log("t5.shortPullKeeps", ta.value);
+
+      ta.value = "그리드에서 당김";
+      ta.dispatchEvent(new w.Event("input", { bubbles: true }));
+      var tile = q("#toolDirectory .tool");
+      touch(w, tile, "touchstart", 300, tile);
+      touch(w, tile, "touchmove", 430, d);
+      touch(w, tile, "touchend", 430, d);
+      await sleep(150);
+      log("t6.gridPullKeeps", ta.value);
+
+      var tile2 = q("#toolDirectory .tool");
+      var r = tile2.getBoundingClientRect();
+      tile2.dispatchEvent(new w.PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch", clientX: r.left + 12, clientY: r.top + 12, button: 0, isPrimary: true }));
+      await sleep(430);
+      log("t7.dragGhost", !!q(".drag-ghost"));
+      log("t7.origin", !!q(".tool.drag-origin"));
+      w.dispatchEvent(new w.PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch" }));
+      await sleep(250);
+      log("t7.ghostGone", !q(".drag-ghost"));
+
+      var before = w.location.href;
+      q("#openSettings").click();
+      await sleep(180);
+      q("#refreshAppBtn").click();
+      await sleep(2200);
+      var w2 = frame.contentWindow, d2 = frame.contentDocument;
+      log("t8.urlChanged", w2.location.href !== before && /[?&]v=/.test(w2.location.href));
+      log("t8.reloadToast", d2.getElementById("toast").textContent);
+      log("t8.themeKept", d2.documentElement.getAttribute("data-theme"));
+      log("t8.routerDefault", d2.getElementById("view-router").classList.contains("active"));
+      log("t8.draftCleared", d2.getElementById("goalInput").value === "");
+    } catch (e) {
+      log("ERROR", String((e && e.stack) || e));
+    }
+    document.getElementById("out").textContent = "RESULTS\n" + out.join("\n") + "\nEND";
+  }
+
+  frame.addEventListener("load", function () {
+    if (started) return;
+    started = true;
+    run();
+  });
+})();
+</script>
+</body>
+</html>
