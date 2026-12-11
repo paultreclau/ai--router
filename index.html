@@ -549,27 +549,25 @@
     <button type="button" class="btn wide" id="refreshAppBtn">🔄 앱 전체 새로고침 (최신 반영)</button>
     <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
     <hr class="sep" />
-    <p class="hint" style="margin:0 0 12px;">API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
+    <p class="hint" style="margin:0 0 12px;">Gemini API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
     <div class="field">
       <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;">
-        <input type="checkbox" id="autoApiChk" checked style="width:auto;" /> 자동 실행 (Gemini 우선 → 오류 시 One AI)
+        <input type="checkbox" id="autoApiChk" checked style="width:auto;" /> 자동 실행 (Gemini 모델 자동 전환 · 3.5 → 3.8)
       </label>
     </div>
     <div class="field">
-      <label for="providerSelect">연결 방식</label>
-      <select id="providerSelect">
-        <option value="oneai">One AI (하루 무료 100회)</option>
-        <option value="gemini">Google AI Studio (Gemini 무료)</option>
-      </select>
+      <label for="apiKeyInput">Google AI Studio API 키 (메인)</label>
+      <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
     </div>
     <div class="field">
-      <label for="apiKeyInput">API 키</label>
-      <input id="apiKeyInput" type="password" placeholder="sk-... 또는 AIza..." autocomplete="off" />
+      <label for="apiKey2Input">Google AI Studio API 키 2 (백업 · 선택)</label>
+      <input id="apiKey2Input" type="password" placeholder="AIza... (없으면 비워 두세요)" autocomplete="off" />
+      <div class="hint">메인 키가 한도 초과·오류일 때만 자동으로 이어서 씁니다.</div>
     </div>
     <div class="field">
       <label for="modelInput">모델 ID</label>
-      <input id="modelInput" type="text" value="qwen3.8-27b-uncensored:free" />
-      <div class="hint">Gemini 기본: gemini-3.5-flash-lite</div>
+      <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
+      <div class="hint">기본: gemini-3.5-flash-lite · 자동 실행 시 gemini-3.8-flash도 시도</div>
     </div>
     <div class="field">
       <label for="extraAiInput">내 추가 AI 메모</label>
@@ -1311,35 +1309,21 @@
         const cand = candidates[idx];
         try {
           let rawText = "";
-          if (cand.prov === "gemini") {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
-                generationConfig: { temperature: 0.15 }
-              })
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          } else {
-            const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cand.key}` },
-              body: JSON.stringify({
-                model: cand.model,
-                temperature: 0.15,
-                messages: [
-                  { role: "system", content: systemPrompt },
-                  { role: "user", content: q }
-                ]
-              })
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            rawText = data?.choices?.[0]?.message?.content || "";
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
+              generationConfig: { temperature: 0.15 }
+            })
+          });
+          if (!res.ok) {
+            let detail = "";
+            try { const ej = await res.json(); detail = ej?.error?.message || ""; } catch {}
+            throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
           }
+          const data = await res.json();
+          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
           const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
           const m = cleaned.match(/\{[\s\S]*\}/);
@@ -1439,12 +1423,47 @@
     function getSavedSettings() {
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch {}
-      const prov = saved.provider || "oneai";
+      /* 연결 방식은 Gemini 하나만 남았다. 예전 저장값의 One AI 키·모델은 버린다. */
       const keys = Object.assign({}, saved.keys || {});
       const models = Object.assign({}, saved.models || {});
-      if (saved.apiKey && !keys[prov]) keys[prov] = saved.apiKey;
-      if (saved.model && !models[prov]) models[prov] = saved.model;
-      return { provider: prov, autoApi: saved.autoApi !== false, keys, models, extraAi: saved.extraAi || "" };
+      delete keys.oneai;
+      delete models.oneai;
+      const legacyGemini = saved.provider === "gemini" || (!saved.provider && /^AIza/.test(String(saved.apiKey || "")));
+      if (!keys.gemini && legacyGemini && saved.apiKey) keys.gemini = String(saved.apiKey).trim();
+      if (!models.gemini && legacyGemini && saved.model) models.gemini = String(saved.model).trim();
+      if (models.gemini && !/^(models\/)?gemini/i.test(String(models.gemini).trim())) delete models.gemini;
+      return {
+        provider: "gemini",
+        autoApi: saved.autoApi !== false,
+        keys: { gemini: String(keys.gemini || "").trim(), gemini2: String(keys.gemini2 || "").trim() },
+        models: { gemini: String(models.gemini || "").trim() },
+        extraAi: saved.extraAi || ""
+      };
+    }
+
+    /* 예전 설정 JSON(One AI 키 포함)도 그대로 받아 넘긴다. One AI 값은 버리고 Gemini만 남긴다. */
+    function sanitizeRouterCfg(obj) {
+      const o = (obj && typeof obj === "object") ? obj : {};
+      if (!o.keys || typeof o.keys !== "object") o.keys = {};
+      if (!o.models || typeof o.models !== "object") o.models = {};
+      delete o.keys.oneai;
+      delete o.models.oneai;
+      const legacyKey = (typeof o.apiKey === "string" ? o.apiKey : "").trim();
+      if (!o.keys.gemini && o.provider !== "oneai" && /^AIza/.test(legacyKey)) o.keys.gemini = legacyKey;
+      const legacyModel = (typeof o.model === "string" ? o.model : "").trim();
+      if (!o.models.gemini && /^(models\/)?gemini/i.test(legacyModel)) o.models.gemini = legacyModel;
+      const mainKey = String(o.keys.gemini || "").trim();
+      const backupKey = String(o.keys.gemini2 || "").trim();
+      const model = /^(models\/)?gemini/i.test(String(o.models.gemini || "").trim()) ? String(o.models.gemini).trim() : "";
+      return {
+        provider: "gemini",
+        autoApi: o.autoApi !== false,
+        apiKey: mainKey,
+        model: model,
+        keys: { gemini: mainKey, gemini2: backupKey },
+        models: { gemini: model },
+        extraAi: typeof o.extraAi === "string" ? o.extraAi : ""
+      };
     }
 
     function normalizeGeminiModel(m) {
@@ -1456,38 +1475,27 @@
     function getApiCandidates() {
       const saved = getSavedSettings();
       const out = [];
-      const gemKey = ((saved.keys && saved.keys.gemini) || "").trim();
-      const oneKey = ((saved.keys && saved.keys.oneai) || "").trim();
+      const mainKey = saved.keys.gemini;
+      const backupKey = (saved.keys.gemini2 && saved.keys.gemini2 !== mainKey) ? saved.keys.gemini2 : "";
+      const models = [];
       if (saved.autoApi) {
-        if (gemKey) {
-          const m = normalizeGeminiModel(saved.models?.gemini);
-          out.push({ prov: "gemini", key: gemKey, model: m, label: "Gemini 3.5" });
-          if (m !== "gemini-3.8-flash") out.push({ prov: "gemini", key: gemKey, model: "gemini-3.8-flash", label: "Gemini 3.8" });
-        }
-        if (oneKey) out.push({ prov: "oneai", key: oneKey, model: (saved.models?.oneai || "").trim() || "qwen3.8-27b-uncensored:free", label: "One AI" });
+        const base = normalizeGeminiModel(saved.models.gemini);
+        models.push({ model: base, label: "Gemini 3.5" });
+        if (base !== "gemini-3.8-flash") models.push({ model: "gemini-3.8-flash", label: "Gemini 3.8" });
       } else {
-        const p = saved.provider || "gemini";
-        const k = ((saved.keys && saved.keys[p]) || saved.apiKey || "").trim();
-        const rawM = ((saved.models && saved.models[p]) || saved.model || "").trim();
-        const m = p === "gemini" ? normalizeGeminiModel(rawM) : (rawM || "qwen3.8-27b-uncensored:free");
-        if (k) out.push({ prov: p, key: k, model: m, label: p === "gemini" ? "Gemini" : "One AI" });
+        models.push({ model: normalizeGeminiModel(saved.models.gemini), label: "Gemini" });
       }
-      if (!out.length && saved.apiKey) {
-        const fp = saved.provider || "oneai";
-        const m = fp === "gemini" ? normalizeGeminiModel(saved.model) : (saved.model || "").trim();
-        out.push({ prov: fp, key: saved.apiKey.trim(), model: m, label: fp === "gemini" ? "Gemini" : "One AI" });
-      }
+      if (mainKey) models.forEach((m) => out.push({ prov: "gemini", key: mainKey, model: m.model, label: m.label }));
+      if (backupKey) models.forEach((m) => out.push({ prov: "gemini", key: backupKey, model: m.model, label: `${m.label} · 백업 키` }));
       return out;
     }
 
     function openSettingsModal() {
       const s = getSavedSettings();
       $("autoApiChk").checked = s.autoApi;
-      $("providerSelect").value = s.provider;
-      $("apiKeyInput").value = s.keys[s.provider] || "";
-      $("modelInput").value = s.provider === "gemini"
-        ? normalizeGeminiModel(s.models[s.provider])
-        : (s.models[s.provider] || "qwen3.8-27b-uncensored:free");
+      $("apiKeyInput").value = s.keys.gemini;
+      $("apiKey2Input").value = s.keys.gemini2;
+      $("modelInput").value = normalizeGeminiModel(s.models.gemini);
       $("extraAiInput").value = s.extraAi || "";
       const orderBox = $("orderList");
       if (orderBox && orderBox.parentElement) orderBox.parentElement.open = false;
@@ -1495,30 +1503,20 @@
       $("settingsDialog").showModal();
     }
 
-    $("providerSelect").addEventListener("change", (e) => {
-      const p = e.target.value;
-      const s = getSavedSettings();
-      $("apiKeyInput").value = s.keys[p] || "";
-      $("modelInput").value = p === "gemini"
-        ? normalizeGeminiModel(s.models[p])
-        : (s.models[p] || "qwen3.8-27b-uncensored:free");
-    });
-
     $("openSettings").addEventListener("click", openSettingsModal);
     $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettings").addEventListener("click", () => {
-      const s = getSavedSettings();
-      const p = $("providerSelect").value;
-      s.keys[p] = $("apiKeyInput").value.trim();
-      s.models[p] = $("modelInput").value.trim();
+      const mainKey = $("apiKeyInput").value.trim();
+      const backupKey = $("apiKey2Input").value.trim();
+      const model = $("modelInput").value.trim();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          provider: p,
+          provider: "gemini",
           autoApi: $("autoApiChk").checked,
-          apiKey: s.keys[p],
-          model: s.models[p],
-          keys: s.keys,
-          models: s.models,
+          apiKey: mainKey,
+          model: model,
+          keys: { gemini: mainKey, gemini2: backupKey },
+          models: { gemini: model },
           extraAi: $("extraAiInput").value.trim()
         }));
       } catch {}
@@ -1535,7 +1533,7 @@
       try {
         const txt = (await navigator.clipboard.readText()).trim();
         if (!txt.startsWith("AIROUTER_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
-        const obj = JSON.parse(decodeURIComponent(escape(atob(txt.slice(13)))));
+        const obj = sanitizeRouterCfg(JSON.parse(decodeURIComponent(escape(atob(txt.slice(13))))));
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
         openSettingsModal();
         showToast("✅ 키·설정을 한 번에 넣었어요");
@@ -1552,44 +1550,23 @@
       }
     } catch {}
 
-    /* ═══════════════ 즉시 답변 (Gemini 3.5 → One AI) ═══════════════ */
+    /* ═══════════════ 즉시 답변 (Gemini 3.5 → 3.8 → 백업 키) ═══════════════ */
     async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3) {
-      if (cand.prov === "gemini") {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `${sysPrompt}\n\n요청:\n${userPrompt}` }] }],
-            generationConfig: { temperature: temp }
-          })
-        });
-        if (!res.ok) {
-          let detail = "";
-          try { const ej = await res.json(); detail = ej?.error?.message || ""; } catch {}
-          throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
-        }
-        const data = await res.json();
-        return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      }
-      const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cand.key}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: cand.model,
-          temperature: temp,
-          messages: [
-            { role: "system", content: sysPrompt },
-            { role: "user", content: userPrompt }
-          ]
+          contents: [{ parts: [{ text: `${sysPrompt}\n\n요청:\n${userPrompt}` }] }],
+          generationConfig: { temperature: temp }
         })
       });
       if (!res.ok) {
         let detail = "";
-        try { const ej = await res.json(); detail = ej?.error?.message || ej?.message || ""; } catch {}
+        try { const ej = await res.json(); detail = ej?.error?.message || ""; } catch {}
         throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
       }
       const data = await res.json();
-      return data?.choices?.[0]?.message?.content || "";
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     }
 
     async function runDirectAnswer(query) {
