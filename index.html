@@ -86,7 +86,7 @@
     .wrap {
       max-width: 520px;
       margin: 0 auto;
-      padding: calc(10px + env(safe-area-inset-top)) 16px calc(116px + env(safe-area-inset-bottom));
+      padding: calc(10px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
     }
     .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px 18px; }
     .top h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; }
@@ -330,33 +330,12 @@
     }
     .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 
-    /* 하단 고정바 (플로팅 → 풀폭 고정) */
-    .tabbar {
-      position: fixed; left: 0; right: 0; bottom: 0; width: 100%;
-      display: flex; gap: 8px; justify-content: center; align-items: center;
-      padding: 7px 12px calc(7px + env(safe-area-inset-bottom));
-      border-radius: 0;
-      background: var(--glass);
-      -webkit-backdrop-filter: blur(30px) saturate(180%);
-      backdrop-filter: blur(30px) saturate(180%);
-      border: 0; border-top: 1px solid var(--hairline);
-      box-shadow: 0 -8px 26px rgba(20, 20, 30, 0.07);
-      z-index: 60;
-    }
-    .tab {
-      flex: 1 1 0; min-width: 0; max-width: 240px; height: 42px;
-      border: 0; background: transparent; font-family: inherit;
-      font-size: 13.5px; font-weight: 700; color: var(--text-2);
-      padding: 0 12px; border-radius: 14px; cursor: pointer; white-space: nowrap;
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
-    }
-    .tab:active { transform: scale(0.97); }
-    .tab.active { background: var(--accent); color: #fff; }
-    html[data-theme="dark"] .tabbar { box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.55); }
+    /* 허브 진입·복귀 */
+    .hub-entry { margin-top: 16px; }
+    .hub-back { margin-bottom: 14px; }
 
     .toast {
-      position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom));
+      position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom));
       transform: translate(-50%, 10px); max-width: calc(100% - 40px);
       padding: 10px 16px; border-radius: 999px;
       background: rgba(24, 24, 28, 0.94); color: #fff;
@@ -513,10 +492,13 @@
           </div>
         </div>
       </details>
+
+      <button type="button" class="pill hub-entry" id="openHubBtn">🧠 공유 허브 관리</button>
     </section>
 
     <!-- ══════════ 공유 허브 ══════════ -->
     <section class="view" id="view-hub">
+      <button type="button" class="pill hub-back" id="backToRouterBtn">← 🧭 라우터로 돌아가기</button>
       <div class="sec" style="margin-top:0;"><b>DRIVE</b><span>앱에서 바로 열기</span></div>
       <div class="quad">
         <a href="https://drive.google.com/drive/folders/1MZVlzeOKTRE6aoo_aQff-1KwV4lU6VNT" target="_blank" rel="noopener"><span class="em">📁</span><span>공유 허브 폴더</span></a>
@@ -552,11 +534,6 @@
       </div>
     </section>
   </div>
-
-  <nav class="tabbar" role="tablist" aria-label="화면 전환">
-    <button type="button" class="tab active" id="tabRouter" role="tab" aria-selected="true">🧭 라우터</button>
-    <button type="button" class="tab" id="tabHub" role="tab" aria-selected="false">🧠 공유 허브</button>
-  </nav>
 
   <!-- ══════════ 설정 ══════════ -->
   <dialog id="settingsDialog">
@@ -788,7 +765,6 @@
     const HISTORY_KEY = "ai_router_history_v1";
     const TOOL_ORDER_KEY = "ai_router_tool_order_v1";
     const THEME_KEY = "ai_router_theme_v1";
-    const TAB_KEY = "ai_router_tab_v1";
     const BASELINE_KEY = "ai_router_baseline_v1";
     const BASELINE_DEFAULT_OFF_KEY = "ai_router_baseline_default_off_v1";
     const HUB_KEY = "ai_router_hub_done_v1";
@@ -1883,15 +1859,10 @@
       const isHub = name === "hub";
       $("view-router").classList.toggle("active", !isHub);
       $("view-hub").classList.toggle("active", isHub);
-      $("tabRouter").classList.toggle("active", !isHub);
-      $("tabHub").classList.toggle("active", isHub);
-      $("tabRouter").setAttribute("aria-selected", String(!isHub));
-      $("tabHub").setAttribute("aria-selected", String(isHub));
-      try { localStorage.setItem(TAB_KEY, isHub ? "hub" : "router"); } catch {}
       try { window.scrollTo(0, 0); } catch {}
     }
-    $("tabRouter").addEventListener("click", () => setTab("router"));
-    $("tabHub").addEventListener("click", () => setTab("hub"));
+    $("openHubBtn").addEventListener("click", () => setTab("hub"));
+    $("backToRouterBtn").addEventListener("click", () => setTab("router"));
 
     /* ═══════════════ 입력창 ═══════════════ */
     function autoGrowGoalInput() {
@@ -2095,11 +2066,7 @@
     renderDirectory();
     renderHistory();
     renderHub();
-    (function initTab() {
-      let start = "router";
-      try { start = localStorage.getItem(TAB_KEY) === "hub" ? "hub" : "router"; } catch {}
-      setTab(start);
-    })();
+    setTab("router");
   </script>
 </body>
 </html>
