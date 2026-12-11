@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>390 검증 (임시)</title>
+<style>
+  html, body { margin: 0; background: #d1d1d6; }
+  #f { display: block; width: 390px; height: 844px; margin: 0 auto; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<iframe id="f" title="390x844 검증"></iframe>
+<script>
+(function () {
+  const R = { done: false, ok: true, steps: [], errs: [] };
+  window.__v = R;
+  const KEY = "ai_router_settings_v1";
+  const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+  const log = (name, value) => { R.steps.push({ name, value }); };
+
+  async function run() {
+    const saved = localStorage.getItem(KEY);
+    const savedTheme = localStorage.getItem("ai_router_theme_v1");
+    const savedDraft = localStorage.getItem("ai_router_draft_v1");
+    try {
+      const html = await (await fetch("./index.html?v=verify390", { cache: "no-store" })).text();
+      const trap = "<scr" + "ipt>window.__errs=[];window.addEventListener('error',function(e){window.__errs.push('error: '+(e.message||e.type))});window.addEventListener('unhandledrejection',function(e){window.__errs.push('rejection: '+String((e.reason&&e.reason.message)||e.reason))});</scr" + "ipt>";
+      const f = document.getElementById("f");
+      f.srcdoc = html.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />' + trap);
+      await new Promise((res) => f.addEventListener("load", res, { once: true }));
+      await tick(800);
+      const w = f.contentWindow;
+      const d = w.document;
+      log("viewport", w.innerWidth + "x" + w.innerHeight);
+      log("docScrollWidth", d.documentElement.scrollWidth);
+
+      const tiles = [...d.querySelectorAll("#toolDirectory .tool")];
+      log("tileCount", tiles.length);
+      const chat = tiles.find((t) => t.dataset.toolId === "chatbox");
+      log("chatboxTile", chat ? (chat.getAttribute("aria-label") + " / " + chat.textContent.trim()) : "MISSING");
+
+      d.getElementById("openSettings").click();
+      await tick(400);
+      const dlg = d.getElementById("settingsDialog");
+      const box = dlg.getBoundingClientRect();
+      log("settingsOpen", dlg.open);
+      log("dialogBox", Math.round(box.width) + "x" + Math.round(box.height));
+      log("fieldLabels", [...dlg.querySelectorAll(".field > label")].map((l) => l.textContent.trim()));
+      log("labelFor", [...dlg.querySelectorAll("label[for]")].map((l) => l.getAttribute("for")));
+      log("providerSelect", !!d.getElementById("providerSelect"));
+      log("oneAiTextInDialog", /One AI|oneaiapikey|연결 방식|sk-\.\.\./.test(dlg.textContent));
+      log("refreshBtn", !!d.getElementById("refreshAppBtn"));
+      log("exportImport", !!d.getElementById("exportRouterCfgBtn") + " / " + !!d.getElementById("importRouterCfgBtn"));
+      log("themeButtons", [...dlg.querySelectorAll("#themeSeg button")].map((b) => b.textContent.trim()));
+      log("orderEditor", !!d.getElementById("orderList"));
+
+      dlg.querySelector('#themeSeg button[data-theme-mode="dark"]').click();
+      await tick(250);
+      log("themeDark", d.documentElement.getAttribute("data-theme") + " / " + w.localStorage.getItem("ai_router_theme_v1"));
+      dlg.querySelector('#themeSeg button[data-theme-mode="light"]').click();
+      await tick(250);
+      log("themeLight", d.documentElement.getAttribute("data-theme") + " / " + w.localStorage.getItem("ai_router_theme_v1"));
+      dlg.querySelector('#themeSeg button[data-theme-mode="auto"]').click();
+      await tick(200);
+      log("themeAuto", d.documentElement.getAttribute("data-theme") + " / " + w.localStorage.getItem("ai_router_theme_v1"));
+
+      d.getElementById("apiKeyInput").value = "AIzaMAINTEST";
+      d.getElementById("apiKey2Input").value = "AIzaBACKUPTEST";
+      d.getElementById("modelInput").value = "";
+      d.getElementById("saveSettings").click();
+      await tick(300);
+      log("settingsClosed", !d.getElementById("settingsDialog").open);
+      log("stored", JSON.parse(w.localStorage.getItem(KEY) || "{}"));
+      log("candidates", w.getApiCandidates().map((c) => c.label + " | " + c.model + " | " + c.key));
+
+      const keep = w.localStorage.getItem(KEY);
+      w.localStorage.setItem(KEY, JSON.stringify({ provider: "oneai", apiKey: "sk-old", keys: { oneai: "sk-old" }, models: { oneai: "qwen" }, autoApi: true }));
+      log("oldOneAiCandidates", w.getApiCandidates().length);
+      log("sanitizedOld", w.sanitizeRouterCfg({ provider: "oneai", apiKey: "sk-old", keys: { oneai: "sk-old" }, models: { oneai: "qwen" }, extraAi: "m" }));
+      w.localStorage.setItem(KEY, keep);
+      await tick(100);
+
+      const gi = d.getElementById("goalInput");
+      gi.value = "당근 판매글 써 줘";
+      gi.dispatchEvent(new w.Event("input", { bubbles: true }));
+      await tick(200);
+      log("draftBefore", w.localStorage.getItem("ai_router_draft_v1"));
+      w.scrollTo(0, 0);
+      const mk = (y) => new w.Touch({ identifier: 1, target: d.body, clientX: 40, clientY: y, pageX: 40, pageY: y, screenX: 40, screenY: y });
+      d.dispatchEvent(new w.TouchEvent("touchstart", { touches: [mk(20)], targetTouches: [mk(20)], changedTouches: [mk(20)], bubbles: true, cancelable: true }));
+      await tick(60);
+      d.dispatchEvent(new w.TouchEvent("touchmove", { touches: [mk(150)], targetTouches: [mk(150)], changedTouches: [mk(150)], bubbles: true, cancelable: true }));
+      await tick(120);
+      log("pullIndicator", d.querySelector(".pull-ind") ? d.querySelector(".pull-ind").textContent : "none");
+      d.dispatchEvent(new w.TouchEvent("touchend", { touches: [], targetTouches: [], changedTouches: [mk(150)], bubbles: true, cancelable: true }));
+      await tick(300);
+      log("afterPull", "input=" + JSON.stringify(gi.value) + " draft=" + JSON.stringify(w.localStorage.getItem("ai_router_draft_v1")) + " toast=" + (d.getElementById("toast").textContent || ""));
+
+      d.getElementById("openHubBtn").click();
+      await tick(350);
+      log("hubView", d.getElementById("view-hub").classList.contains("active") + " / router " + d.getElementById("view-router").classList.contains("active"));
+      log("hubChips", d.querySelectorAll("#hubChips > *").length);
+      log("hubScrollWidth", d.documentElement.scrollWidth);
+      d.getElementById("backToRouterBtn").click();
+      await tick(250);
+      log("backToRouter", d.getElementById("view-router").classList.contains("active"));
+
+      log("errs", w.__errs || []);
+      R.ok = (w.__errs || []).length === 0;
+    } catch (e) {
+      R.ok = false;
+      log("harnessError", String((e && e.stack) || e));
+    } finally {
+      try {
+        if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
+        if (savedTheme === null) localStorage.removeItem("ai_router_theme_v1"); else localStorage.setItem("ai_router_theme_v1", savedTheme);
+        if (savedDraft === null) localStorage.removeItem("ai_router_draft_v1"); else localStorage.setItem("ai_router_draft_v1", savedDraft);
+      } catch (e) {}
+      R.done = true;
+    }
+  }
+  run();
+})();
+</script>
+</body>
+</html>
