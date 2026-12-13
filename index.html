@@ -2057,10 +2057,19 @@
       const inp = $("briefInput");
       if (inp && document.activeElement !== inp) inp.value = BRIEFING.text || "";
       setTab("brief");
+      autoGrowBrief();
       renderBriefingUI();
       renderBaselineUI();
       renderDeliver();
       renderHub();
+    }
+
+    function autoGrowBrief() {
+      const el = $("briefInput");
+      if (!el) return;
+      el.style.height = "auto";
+      const cap = Math.round((window.innerHeight || 800) * 0.5);
+      el.style.height = Math.min(Math.max(150, el.scrollHeight + 4), cap) + "px";
     }
 
     if ($("ctlBriefToggle")) {
@@ -2090,6 +2099,7 @@
     if ($("briefInput")) {
       $("briefInput").addEventListener("input", () => {
         const txt = $("briefInput").value || "";
+        autoGrowBrief();
         clearTimeout(briefSaveTimer);
         briefSaveTimer = setTimeout(() => {
           const nextOn = BRIEFING.text.trim() ? BRIEFING.on : !!txt.trim();
@@ -2111,6 +2121,7 @@
         }
         $("briefInput").value = txt;
         saveBriefing({ on: true, text: txt });
+        autoGrowBrief();
         showToast("📋 붙여넣고 저장했어요");
       });
     }
@@ -2523,6 +2534,7 @@
     /* ═══════════════ 초기화 ═══════════════ */
     renderBaselineUI();
     if ($("briefInput")) $("briefInput").value = BRIEFING.text || "";
+    autoGrowBrief();
     saveBriefMemo(BRIEF_MEMO);
     renderBriefingUI();
     renderDeliver();
