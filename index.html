@@ -130,9 +130,15 @@
     }
     #goalInput::placeholder { color: var(--text-3); }
     .baseline-card {
-      display: flex; align-items: center; gap: 8px;
-      margin: 16px 0 12px; padding: 13px 16px;
+      display: block;
+      margin: 16px 0 12px; padding: 0;
     }
+    .bc-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 13px 16px;
+    }
+    .bc-row + .bc-row { border-top: 1px solid var(--hairline); }
+    .bc-row .lbl .sub { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--text-3); }
     .baseline-card .lbl {
       flex: 1 1 auto; min-width: 0;
       font-size: 12.5px; font-weight: 650; color: var(--text-2);
@@ -394,12 +400,19 @@
     }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn-row + .btn-row { margin-top: 8px; }
-    #baselineText, #textSheetText {
+    #baselineText, #textSheetText, #briefingText {
       width: 100%; min-height: 170px; max-height: 44vh; padding: 12px; border-radius: 14px;
       border: 1px solid var(--hairline); background: var(--field); color: var(--text);
       font-family: inherit; font-size: 16px; line-height: 1.55; resize: vertical;
       -webkit-user-select: text; user-select: text; outline: none;
     }
+    .brief-preview {
+      white-space: pre-wrap; word-break: break-word;
+      font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+      background: var(--surface-2); border-radius: 13px; padding: 11px 12px;
+      max-height: 110px; overflow: hidden;
+    }
+    .brief-preview.empty { color: var(--text-3); }
     .order-row {
       display: flex; align-items: center; gap: 8px;
       padding: 7px 10px; border-radius: 11px; background: var(--surface-2); margin-bottom: 6px;
@@ -475,12 +488,22 @@
       <div class="tools" id="toolDirectory"></div>
 
       <div class="glass baseline-card" id="baselineCard">
-        <span class="lbl">📌 내 기준선 포함</span>
-        <label class="switch">
-          <input type="checkbox" id="baselineToggle" aria-label="기준선 포함" />
-          <span class="track"><i></i></span>
-        </label>
-        <button type="button" class="linkbtn" id="baselineEditBtn">수정</button>
+        <div class="bc-row">
+          <span class="lbl">📌 내 기준선 포함</span>
+          <label class="switch">
+            <input type="checkbox" id="baselineToggle" aria-label="기준선 포함" />
+            <span class="track"><i></i></span>
+          </label>
+          <button type="button" class="linkbtn" id="baselineEditBtn">수정</button>
+        </div>
+        <div class="bc-row">
+          <span class="lbl">📢 최신 브리핑 포함 <span class="sub" id="briefingHint">· 비어 있음</span></span>
+          <label class="switch">
+            <input type="checkbox" id="briefingToggle" aria-label="최신 브리핑 포함" />
+            <span class="track"><i></i></span>
+          </label>
+          <button type="button" class="linkbtn" id="briefingEditBtn">수정</button>
+        </div>
       </div>
 
       <details class="glass" id="historyCard">
@@ -515,6 +538,15 @@
           <a class="pill" href="https://drive.google.com/drive/folders/13oI6CdH82OsV-312m_AlBqLwVW3NoAnu" target="_blank" rel="noopener">💾 99_ 결과물</a>
         </div>
       </details>
+
+      <div class="sec"><b>최신 공유 브리핑</b><span id="hubBriefingState">비어 있음</span></div>
+      <div class="glass card">
+        <div class="brief-preview empty" id="hubBriefingPreview"></div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn" id="hubBriefingPaste">📋 붙여넣기</button>
+          <button type="button" class="btn primary" id="hubBriefingEdit">✏️ 수정</button>
+        </div>
+      </div>
 
       <div class="sec"><b>프롬프트 복사</b><span>1탭</span></div>
       <div class="pills">
@@ -597,6 +629,21 @@
     </div>
     <div class="btn-row">
       <button type="button" class="btn" id="baselineClose">닫기</button>
+    </div>
+  </dialog>
+
+  <dialog id="briefingDialog">
+    <h3>📢 최신 공유 브리핑</h3>
+    <p class="hint" style="margin:0 0 10px;">프롬프트를 복사할 때 [최신 공유 브리핑] 블록으로 앞에 자동으로 붙어요. 이 기기에만 저장됩니다.</p>
+    <textarea id="briefingText" rows="7" spellcheck="false" placeholder="예: AI 라우터에 공유 브리핑 자동 합치기 추가 · 기존 화면·조작은 그대로 유지"></textarea>
+    <div class="hint" id="briefingMeta" style="margin:6px 2px 0;">3~5줄이면 충분해요.</div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="btn" id="briefingPasteBtn">📋 붙여넣기</button>
+      <button type="button" class="btn primary" id="briefingSaveBtn">저장</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn" id="briefingClearBtn">🗑️ 비우기</button>
+      <button type="button" class="btn" id="briefingCloseBtn">닫기</button>
     </div>
   </dialog>
 
@@ -764,6 +811,7 @@
     const TOOL_ORDER_KEY = "ai_router_tool_order_v1";
     const THEME_KEY = "ai_router_theme_v1";
     const BASELINE_KEY = "ai_router_baseline_v1";
+    const BRIEFING_KEY = "ai_router_briefing_v1";
     const BASELINE_DEFAULT_OFF_KEY = "ai_router_baseline_default_off_v1";
     const HUB_KEY = "ai_router_hub_done_v1";
     let lastPromptRaw = "";
@@ -1153,7 +1201,7 @@
     function setResPromptValue(txt) {
       const el = $("resPrompt");
       lastPromptRaw = txt || "";
-      el.value = withBaseline(lastPromptRaw);
+      el.value = composePrompt(lastPromptRaw);
       const fit = () => {
         el.style.height = "auto";
         el.style.height = Math.min(240, Math.max(128, el.scrollHeight + 6)) + "px";
@@ -1525,7 +1573,12 @@
     });
 
     $("exportRouterCfgBtn").addEventListener("click", async () => {
-      const raw = localStorage.getItem(STORAGE_KEY) || "{}";
+      let cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch { cfg = {}; }
+      if (typeof cfg !== "object" || !cfg) cfg = {};
+      /* 공유 브리핑 글과 토글도 같이 백업한다 */
+      cfg.briefing = { on: !!BRIEFING.on, text: BRIEFING.text || "" };
+      const raw = JSON.stringify(cfg);
       const ok = await copyText("AIROUTER_CFG:" + btoa(unescape(encodeURIComponent(raw))));
       showToast(ok ? "📤 설정 전체 복사 완료 · 홈화면 앱에서 '넣기'" : "복사가 막혔어요");
     });
@@ -1533,8 +1586,13 @@
       try {
         const txt = (await navigator.clipboard.readText()).trim();
         if (!txt.startsWith("AIROUTER_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
-        const obj = sanitizeRouterCfg(JSON.parse(decodeURIComponent(escape(atob(txt.slice(13))))));
+        const incoming = JSON.parse(decodeURIComponent(escape(atob(txt.slice(13)))));
+        const brief = incoming && typeof incoming === "object" ? incoming.briefing : null;
+        const obj = sanitizeRouterCfg(incoming);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        if (brief && typeof brief === "object" && typeof brief.text === "string") {
+          saveBriefing({ on: brief.on !== false, text: brief.text });
+        }
         openSettingsModal();
         showToast("✅ 키·설정을 한 번에 넣었어요");
       } catch {
@@ -1702,6 +1760,150 @@
       renderBaselineUI();
       showToast("기본 기준선으로 되돌렸어요");
     });
+
+    /* ═══════════════ 최신 공유 브리핑 ═══════════════ */
+    function readBriefing() {
+      let on = false, text = "", savedAt = 0;
+      try {
+        const o = JSON.parse(localStorage.getItem(BRIEFING_KEY) || "null");
+        if (o && typeof o === "object") {
+          if (typeof o.text === "string") text = o.text;
+          if (typeof o.on === "boolean") on = o.on;
+          if (typeof o.savedAt === "number") savedAt = o.savedAt;
+        }
+      } catch {}
+      if (!text.trim()) on = false;
+      return { on, text, savedAt };
+    }
+    let BRIEFING = readBriefing();
+
+    function briefingActive() {
+      return !!(BRIEFING && BRIEFING.on && BRIEFING.text && BRIEFING.text.trim());
+    }
+    function briefingBlock() {
+      return "[최신 공유 브리핑]\n" + BRIEFING.text.trim();
+    }
+    function briefingLineCount() {
+      return (BRIEFING.text || "").split(/\n/).filter((l) => l.trim()).length;
+    }
+    function briefingSummary() {
+      if (!BRIEFING.text.trim()) return "";
+      const d = BRIEFING.savedAt ? new Date(BRIEFING.savedAt) : null;
+      const when = d ? ` · ${d.getMonth() + 1}.${d.getDate()}` : "";
+      return `${briefingLineCount()}줄${when}`;
+    }
+    function saveBriefing(next) {
+      const text = String((next && next.text) || "").trim();
+      const on = text ? next.on !== false : false;
+      const savedAt = text ? (typeof next.savedAt === "number" && next.savedAt ? next.savedAt : Date.now()) : 0;
+      BRIEFING = { on, text, savedAt };
+      try { localStorage.setItem(BRIEFING_KEY, JSON.stringify(BRIEFING)); } catch {}
+      renderBriefingUI();
+      refreshResultPrompt();
+    }
+
+    /* 기준선 다음, 질문 앞에 [최신 공유 브리핑] 블록을 끼워 넣는다 */
+    function composePrompt(prompt) {
+      const raw = prompt || "";
+      if (!raw.trim()) return raw;
+      const base = baselineActive() ? BASELINE.text.trim() : "";
+      let body = raw.trim();
+      if (base && body.indexOf(base) === 0) body = body.slice(base.length).trim();
+      const parts = [];
+      if (base) parts.push(base);
+      if (briefingActive()) parts.push(briefingBlock());
+      if (body) parts.push(body);
+      return parts.join("\n\n");
+    }
+    function refreshResultPrompt() {
+      const el = $("resPrompt");
+      const card = $("resultCard");
+      if (!el || !card || card.classList.contains("hidden") || !lastPromptRaw) return;
+      setResPromptValue(lastPromptRaw);
+    }
+
+    function renderBriefingUI() {
+      const has = !!BRIEFING.text.trim();
+      const tgl = $("briefingToggle");
+      if (tgl) tgl.checked = has && !!BRIEFING.on;
+      const hint = $("briefingHint");
+      if (hint) hint.textContent = has ? `· ${briefingSummary()}` : "· 비어 있음";
+      const prev = $("hubBriefingPreview");
+      if (prev) {
+        prev.textContent = has
+          ? BRIEFING.text.trim()
+          : "아직 브리핑이 없어요. 허브에서 받은 최신 3~5줄을 붙여넣어 두면, 프롬프트를 복사할 때 [최신 공유 브리핑] 블록으로 함께 복사돼요.";
+        prev.classList.toggle("empty", !has);
+      }
+      const state = $("hubBriefingState");
+      if (state) state.textContent = has ? (BRIEFING.on ? `포함 켬 · ${briefingSummary()}` : "포함 꺼짐") : "비어 있음";
+    }
+
+    function updateBriefingMeta() {
+      const meta = $("briefingMeta");
+      if (!meta) return;
+      const n = ($("briefingText").value || "").split(/\n/).filter((l) => l.trim()).length;
+      meta.textContent = n ? `${n}줄 · 저장하면 프롬프트 앞에 [최신 공유 브리핑]으로 붙습니다.` : "3~5줄이면 충분해요.";
+    }
+
+    function openBriefingModal() {
+      const d = $("briefingDialog");
+      if (!d) return;
+      $("briefingText").value = BRIEFING.text;
+      updateBriefingMeta();
+      if (!d.open) d.showModal();
+      setTimeout(() => { try { $("briefingText").focus(); } catch {} }, 80);
+    }
+
+    async function pasteBriefing(keepOpen) {
+      let txt = "";
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) txt = (await navigator.clipboard.readText()) || "";
+      } catch { txt = ""; }
+      txt = txt.trim();
+      if (!txt) { showToast("클립보드를 읽을 수 없어요 · 길게 눌러 직접 붙여넣어 주세요"); return false; }
+      saveBriefing({ on: true, text: txt });
+      if (keepOpen) { $("briefingText").value = BRIEFING.text; updateBriefingMeta(); }
+      showToast("📢 브리핑을 붙여넣고 켰어요");
+      return true;
+    }
+
+    if ($("briefingToggle")) {
+      $("briefingToggle").addEventListener("change", (e) => {
+        const want = !!e.target.checked;
+        if (want && !BRIEFING.text.trim()) {
+          e.target.checked = false;
+          openBriefingModal();
+          showToast("먼저 브리핑 내용을 붙여넣어 주세요");
+          return;
+        }
+        saveBriefing({ on: want, text: BRIEFING.text, savedAt: BRIEFING.savedAt });
+        showToast(want ? "📢 최신 브리핑 포함 켬" : "최신 브리핑 포함 끔");
+      });
+    }
+    if ($("briefingEditBtn")) $("briefingEditBtn").addEventListener("click", openBriefingModal);
+    if ($("hubBriefingEdit")) $("hubBriefingEdit").addEventListener("click", openBriefingModal);
+    if ($("hubBriefingPaste")) $("hubBriefingPaste").addEventListener("click", () => pasteBriefing(false));
+    if ($("briefingPasteBtn")) $("briefingPasteBtn").addEventListener("click", () => pasteBriefing(true));
+    if ($("briefingText")) $("briefingText").addEventListener("input", updateBriefingMeta);
+    if ($("briefingSaveBtn")) {
+      $("briefingSaveBtn").addEventListener("click", () => {
+        const txt = ($("briefingText").value || "").trim();
+        saveBriefing({ on: !!txt, text: txt });
+        $("briefingDialog").close();
+        showToast(txt ? "📢 브리핑 저장 · 프롬프트에 함께 복사돼요" : "브리핑을 비웠어요");
+      });
+    }
+    if ($("briefingClearBtn")) {
+      $("briefingClearBtn").addEventListener("click", () => {
+        $("briefingText").value = "";
+        saveBriefing({ on: false, text: "" });
+        updateBriefingMeta();
+        $("briefingDialog").close();
+        showToast("🗑️ 브리핑을 비웠어요");
+      });
+    }
+    if ($("briefingCloseBtn")) $("briefingCloseBtn").addEventListener("click", () => $("briefingDialog").close());
 
     /* ═══════════════ 공유 허브 ═══════════════ */
     const HUB_A = [
@@ -1960,7 +2162,9 @@
       const txt = $("resPrompt").value;
       if ($("resultCard").classList.contains("hidden") || !txt) return;
       const ok = await copyText(txt);
-      showToast(ok ? "✨ 프롬프트 복사 완료 · AI를 열어 붙여넣으세요" : "✨ 추천 완료 · 복사 버튼을 눌러 주세요");
+      showToast(ok
+        ? (briefingActive() ? "✨ 프롬프트+브리핑 복사 완료 · AI를 열어 붙여넣으세요" : "✨ 프롬프트 복사 완료 · AI를 열어 붙여넣으세요")
+        : "✨ 추천 완료 · 복사 버튼을 눌러 주세요");
     });
 
     $("closeDirectBtn").addEventListener("click", () => $("directAnswerCard").classList.add("hidden"));
@@ -2016,7 +2220,7 @@
         $("modeBadge").textContent = item.modeLabel || "🧠 AI 분석";
         $("resPrimary").textContent = item.primaryName;
         $("resReason").textContent = item.reason || "";
-        $("resPrompt").value = withBaseline(item.prompt || item.query);
+        setResPromptValue(item.prompt || item.query);
         $("openAiLink").href = "#";
         $("openAiLink").dataset.toolId = "";
         $("resultCard").classList.remove("hidden");
@@ -2040,6 +2244,7 @@
 
     /* ═══════════════ 초기화 ═══════════════ */
     renderBaselineUI();
+    renderBriefingUI();
     renderDirectory();
     renderHistory();
     renderHub();
