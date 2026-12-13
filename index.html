@@ -131,32 +131,31 @@
     #goalInput::placeholder { color: var(--text-3); }
     /* 한 줄 컨트롤 바 */
     .ctlbar {
-      display: flex; align-items: center; gap: 9px;
-      margin: 16px 0 12px; padding: 9px 10px 9px 12px;
+      display: flex; align-items: center; gap: 6px;
+      margin: 16px 0 12px; padding: 9px 9px 9px 11px;
       border-radius: 18px;
     }
-    .ctl-left { display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
+    .ctl-left { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
     .ctl-lbl {
       flex: 1 1 auto; min-width: 0;
-      font-size: 11px; font-weight: 700; color: var(--text-2);
+      font-size: 11.5px; font-weight: 700; color: var(--text-2);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .ctl-lbl .sub { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--text-3); }
     .ctlbar .switch { width: 38px; height: 23px; }
     .ctlbar .switch .track i { width: 19px; height: 19px; }
     .ctlbar .switch input:checked + .track i { transform: translateX(15px); }
     .base-chip {
-      flex: 0 0 auto; padding: 6px 8px; border-radius: 999px;
+      flex: 0 0 auto; padding: 6px 7px; border-radius: 999px;
       border: 1px solid var(--glass-line); background: var(--surface-2);
-      color: var(--text-2); font-family: inherit; font-size: 11px; font-weight: 700;
+      color: var(--text-2); font-family: inherit; font-size: 10.5px; font-weight: 700;
       line-height: 1.2; cursor: pointer; white-space: nowrap;
       -webkit-tap-highlight-color: transparent;
     }
     .base-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
     .ctl-deliver {
-      flex: 0 0 auto; height: 34px; padding: 0 12px; border: 0; border-radius: 999px;
+      flex: 0 0 auto; height: 34px; padding: 0 10px; border: 0; border-radius: 999px;
       background: linear-gradient(180deg, var(--accent-2), var(--accent));
-      color: #fff; font-family: inherit; font-size: 12px; font-weight: 800;
+      color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 800;
       letter-spacing: -0.01em; cursor: pointer; white-space: nowrap;
       box-shadow: 0 4px 14px rgba(10, 132, 255, 0.28);
     }
@@ -542,7 +541,7 @@
 
       <div class="glass ctlbar" id="ctlBar">
         <div class="ctl-left">
-          <span class="ctl-lbl">📢 브리핑 포함 <span class="sub" id="briefingHint">· 비어 있음</span></span>
+          <span class="ctl-lbl">📢 브리핑 포함</span>
           <label class="switch">
             <input type="checkbox" id="ctlBriefToggle" aria-label="브리핑 포함" />
             <span class="track"><i></i></span>
@@ -1926,8 +1925,6 @@
       const has = !!BRIEFING.text.trim();
       const tgl = $("ctlBriefToggle");
       if (tgl) tgl.checked = has && !!BRIEFING.on;
-      const hint = $("briefingHint");
-      if (hint) hint.textContent = has ? `· ${briefingLineCount()}줄` : "· 없음";
       const count = $("briefCount");
       if (count) count.textContent = has ? (BRIEFING.on ? `포함 켬 · ${briefingSummary()}` : `${briefingSummary()} · 포함 꺼짐`) : "비어 있음";
       const prev = $("hubBriefingPreview");
