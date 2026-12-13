@@ -138,15 +138,15 @@
     .ctl-left { display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
     .ctl-lbl {
       flex: 1 1 auto; min-width: 0;
-      font-size: 11.5px; font-weight: 700; color: var(--text-2);
+      font-size: 11px; font-weight: 700; color: var(--text-2);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .ctl-lbl .sub { margin-left: 2px; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+    .ctl-lbl .sub { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--text-3); }
     .ctlbar .switch { width: 38px; height: 23px; }
     .ctlbar .switch .track i { width: 19px; height: 19px; }
     .ctlbar .switch input:checked + .track i { transform: translateX(15px); }
     .base-chip {
-      flex: 0 0 auto; padding: 6px 9px; border-radius: 999px;
+      flex: 0 0 auto; padding: 6px 8px; border-radius: 999px;
       border: 1px solid var(--glass-line); background: var(--surface-2);
       color: var(--text-2); font-family: inherit; font-size: 11px; font-weight: 700;
       line-height: 1.2; cursor: pointer; white-space: nowrap;
@@ -1927,7 +1927,7 @@
       const tgl = $("ctlBriefToggle");
       if (tgl) tgl.checked = has && !!BRIEFING.on;
       const hint = $("briefingHint");
-      if (hint) hint.textContent = has ? `· ${briefingSummary()}` : "· 비어 있음";
+      if (hint) hint.textContent = has ? `· ${briefingLineCount()}줄` : "· 없음";
       const count = $("briefCount");
       if (count) count.textContent = has ? (BRIEFING.on ? `포함 켬 · ${briefingSummary()}` : `${briefingSummary()} · 포함 꺼짐`) : "비어 있음";
       const prev = $("hubBriefingPreview");
