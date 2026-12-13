@@ -129,21 +129,70 @@
       min-height: 136px; max-height: 224px; resize: none; outline: none; padding: 0 2px;
     }
     #goalInput::placeholder { color: var(--text-3); }
-    .baseline-card {
-      display: block;
-      margin: 16px 0 12px; padding: 0;
+    /* 한 줄 컨트롤 바 */
+    .ctlbar {
+      display: flex; align-items: center; gap: 9px;
+      margin: 16px 0 12px; padding: 9px 10px 9px 12px;
+      border-radius: 18px;
     }
-    .bc-row {
-      display: flex; align-items: center; gap: 8px;
-      padding: 13px 16px;
-    }
-    .bc-row + .bc-row { border-top: 1px solid var(--hairline); }
-    .bc-row .lbl .sub { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--text-3); }
-    .baseline-card .lbl {
+    .ctl-left { display: flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0; }
+    .ctl-lbl {
       flex: 1 1 auto; min-width: 0;
-      font-size: 12.5px; font-weight: 650; color: var(--text-2);
+      font-size: 11.5px; font-weight: 700; color: var(--text-2);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .ctl-lbl .sub { margin-left: 2px; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+    .ctlbar .switch { width: 38px; height: 23px; }
+    .ctlbar .switch .track i { width: 19px; height: 19px; }
+    .ctlbar .switch input:checked + .track i { transform: translateX(15px); }
+    .base-chip {
+      flex: 0 0 auto; padding: 6px 9px; border-radius: 999px;
+      border: 1px solid var(--glass-line); background: var(--surface-2);
+      color: var(--text-2); font-family: inherit; font-size: 11px; font-weight: 700;
+      line-height: 1.2; cursor: pointer; white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .base-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .ctl-deliver {
+      flex: 0 0 auto; height: 34px; padding: 0 12px; border: 0; border-radius: 999px;
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      color: #fff; font-family: inherit; font-size: 12px; font-weight: 800;
+      letter-spacing: -0.01em; cursor: pointer; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(10, 132, 255, 0.28);
+    }
+    .ctl-deliver:active { transform: scale(0.96); }
+
+    /* 브리핑 뿌리기 */
+    .brief-input {
+      width: 100%; min-height: 150px; max-height: 40vh; padding: 13px 14px;
+      border-radius: 16px; border: 1px solid var(--hairline); background: var(--field);
+      color: var(--text); font-family: inherit; font-size: 16px; line-height: 1.55;
+      resize: vertical; outline: none; -webkit-user-select: text; user-select: text;
+    }
+    .brief-input:focus { border-color: var(--accent); }
+    .memo-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 12px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2);
+    }
+    .memo-row .lbl {
+      flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 650;
+      color: var(--text-2); line-height: 1.35;
+    }
+    .deliver { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .dai {
+      display: flex; align-items: center; gap: 9px; min-height: 60px;
+      padding: 10px 11px; border-radius: 16px; text-align: left;
+      background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-sm);
+      color: var(--text); font-family: inherit; cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .dai:active { transform: scale(0.97); }
+    .dai.sent { border-color: rgba(10, 132, 255, 0.55); background: var(--accent-soft); }
+    .dai-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .dai .nm { font-size: 13px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dai .rl { font-size: 10.5px; font-weight: 650; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dai.sent .rl { color: var(--accent); font-weight: 800; }
+    .deliver-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
     .linkbtn {
       border: 0; background: none; color: var(--accent); font-family: inherit;
       font-size: 12px; font-weight: 700; padding: 8px 4px; cursor: pointer;
@@ -425,6 +474,10 @@
     @media (max-width: 360px) {
       .act { font-size: 13.5px; }
       .tool .nm { font-size: 10px; }
+      .ctl-lbl { font-size: 11px; }
+      .ctl-deliver { padding: 0 10px; font-size: 11.5px; }
+      .base-chip { padding: 6px 7px; }
+      .dai .nm { font-size: 12px; }
     }
   </style>
 </head>
@@ -487,23 +540,16 @@
       </div>
       <div class="tools" id="toolDirectory"></div>
 
-      <div class="glass baseline-card" id="baselineCard">
-        <div class="bc-row">
-          <span class="lbl">📌 내 기준선 포함</span>
+      <div class="glass ctlbar" id="ctlBar">
+        <div class="ctl-left">
+          <span class="ctl-lbl">📢 브리핑 포함 <span class="sub" id="briefingHint">· 비어 있음</span></span>
           <label class="switch">
-            <input type="checkbox" id="baselineToggle" aria-label="기준선 포함" />
+            <input type="checkbox" id="ctlBriefToggle" aria-label="브리핑 포함" />
             <span class="track"><i></i></span>
           </label>
-          <button type="button" class="linkbtn" id="baselineEditBtn">수정</button>
+          <button type="button" class="base-chip" id="baseChip" aria-pressed="false">📌 기준선</button>
         </div>
-        <div class="bc-row">
-          <span class="lbl">📢 최신 브리핑 포함 <span class="sub" id="briefingHint">· 비어 있음</span></span>
-          <label class="switch">
-            <input type="checkbox" id="briefingToggle" aria-label="최신 브리핑 포함" />
-            <span class="track"><i></i></span>
-          </label>
-          <button type="button" class="linkbtn" id="briefingEditBtn">수정</button>
-        </div>
+        <button type="button" class="ctl-deliver" id="ctlDeliverBtn">📤 브리핑 뿌리기</button>
       </div>
 
       <details class="glass" id="historyCard">
@@ -519,51 +565,80 @@
       <button type="button" class="pill hub-entry" id="openHubBtn">🧠 공유 허브 관리</button>
     </section>
 
-    <!-- ══════════ 공유 허브 ══════════ -->
-    <section class="view" id="view-hub">
+    <!-- ══════════ 브리핑 뿌리기 & 공유 허브 ══════════ -->
+    <section class="view" id="view-brief">
       <button type="button" class="pill hub-back" id="backToRouterBtn">← 🧭 라우터로 돌아가기</button>
-      <div class="sec" style="margin-top:0;"><b>DRIVE</b><span>앱에서 바로 열기</span></div>
-      <div class="quad">
-        <a href="https://drive.google.com/drive/folders/1MZVlzeOKTRE6aoo_aQff-1KwV4lU6VNT" target="_blank" rel="noopener"><span class="em">📁</span><span>공유 허브 폴더</span></a>
-        <a href="https://docs.google.com/document/d/1OMl38L4Q5DwQ6eqXnkIjkpLoRElfFVHAhPMTcnLuDbA/edit" target="_blank" rel="noopener"><span class="em">📝</span><span>03_ 공유로그</span></a>
-        <a href="https://docs.google.com/document/d/19AJz-Nk4PusMEV5Q2esJ5yk9wf2Ff2JzOGkbkz9fcIQ/edit" target="_blank" rel="noopener"><span class="em">📘</span><span>00_ 지침서</span></a>
-        <a href="pickle://mini-app?id=5efc400d-bd56-4f5f-9f67-6c9918c1b555"><span class="em">🧠</span><span>피클 미니앱</span></a>
+
+      <div class="sec" style="margin-top:0;"><b>1단계 · 브리핑 넣기</b><span id="briefCount">비어 있음</span></div>
+      <div class="glass card">
+        <textarea id="briefInput" class="brief-input" spellcheck="false" placeholder="피클이 뽑아준 3~5줄 브리핑을 붙여넣으세요"></textarea>
+        <div class="acts">
+          <button type="button" class="act primary" id="briefPasteBtn">📋 붙여넣기</button>
+          <button type="button" class="act" id="briefClearBtn">🗑️ 비우기</button>
+        </div>
+        <div class="memo-row">
+          <span class="lbl">“이 내용 기억해 둬” 머리말 자동 붙이기</span>
+          <label class="switch">
+            <input type="checkbox" id="briefMemoToggle" checked aria-label="기억 머리말 자동 붙이기" />
+            <span class="track"><i></i></span>
+          </label>
+        </div>
+        <div class="hint" id="briefMemoHint">복사할 때 맨 앞에 “아래 내용을 내 장기 기억·맥락으로 저장해 둬:”가 붙어요.</div>
       </div>
-      <details class="glass" style="margin-top:10px;">
-        <summary><span>기타 문서·폴더</span><span class="chev">⌄</span></summary>
-        <div class="details-body" style="padding-top:0;">
-          <a class="pill" style="margin-bottom:8px;" href="https://docs.google.com/document/d/1MiyW1X51hHWWFz9IshGVHaQ9e3fOvubR7rTb0L6dNaY/edit" target="_blank" rel="noopener" >🗂️ 01_ 웹앱현황</a>
-          <a class="pill" style="margin-bottom:8px;" href="https://docs.google.com/document/d/1QHyNX7LphOst2gcCvqU7RMoDHhMsCHE0TZsa5QCTKgQ/edit" target="_blank" rel="noopener">🧩 02_ 프롬프트</a>
-          <a class="pill" style="margin-bottom:8px;" href="https://drive.google.com/drive/folders/1mQpF0OhgpOvr2PN2gRWGZxf6BYDXLhA4" target="_blank" rel="noopener">📚 04_ 누적요약</a>
-          <a class="pill" href="https://drive.google.com/drive/folders/13oI6CdH82OsV-312m_AlBqLwVW3NoAnu" target="_blank" rel="noopener">💾 99_ 결과물</a>
+
+      <div class="sec"><b>2단계 · AI를 한 번 누르면 끝</b><span>복사 → ✓ → 열기</span></div>
+      <div class="glass card">
+        <div class="deliver" id="deliverGrid"></div>
+        <div class="deliver-foot">
+          <button type="button" class="linkbtn" id="resetSentBtn">🔄 전달 체크 초기화</button>
+        </div>
+      </div>
+
+      <details class="glass" id="hubDetails" style="margin-top:14px;">
+        <summary><span>📂 Google Drive 허브 &amp; A·B 설정</span><span class="chev">⌄</span></summary>
+        <div class="details-body">
+          <div class="sec" style="margin-top:2px;"><b>DRIVE</b><span>앱에서 바로 열기</span></div>
+          <div class="quad">
+            <a href="https://drive.google.com/drive/folders/1MZVlzeOKTRE6aoo_aQff-1KwV4lU6VNT" target="_blank" rel="noopener"><span class="em">📁</span><span>공유 허브 폴더</span></a>
+            <a href="https://docs.google.com/document/d/1OMl38L4Q5DwQ6eqXnkIjkpLoRElfFVHAhPMTcnLuDbA/edit" target="_blank" rel="noopener"><span class="em">📝</span><span>03_ 공유로그</span></a>
+            <a href="https://docs.google.com/document/d/19AJz-Nk4PusMEV5Q2esJ5yk9wf2Ff2JzOGkbkz9fcIQ/edit" target="_blank" rel="noopener"><span class="em">📘</span><span>00_ 지침서</span></a>
+            <a href="pickle://mini-app?id=5efc400d-bd56-4f5f-9f67-6c9918c1b555"><span class="em">🧠</span><span>피클 미니앱</span></a>
+          </div>
+          <details class="glass" style="margin-top:10px;">
+            <summary><span>기타 문서·폴더</span><span class="chev">⌄</span></summary>
+            <div class="details-body" style="padding-top:0;">
+              <a class="pill" style="margin-bottom:8px;" href="https://docs.google.com/document/d/1MiyW1X51hHWWFz9IshGVHaQ9e3fOvubR7rTb0L6dNaY/edit" target="_blank" rel="noopener">🗂️ 01_ 웹앱현황</a>
+              <a class="pill" style="margin-bottom:8px;" href="https://docs.google.com/document/d/1QHyNX7LphOst2gcCvqU7RMoDHhMsCHE0TZsa5QCTKgQ/edit" target="_blank" rel="noopener">🧩 02_ 프롬프트</a>
+              <a class="pill" style="margin-bottom:8px;" href="https://drive.google.com/drive/folders/1mQpF0OhgpOvr2PN2gRWGZxf6BYDXLhA4" target="_blank" rel="noopener">📚 04_ 누적요약</a>
+              <a class="pill" href="https://drive.google.com/drive/folders/13oI6CdH82OsV-312m_AlBqLwVW3NoAnu" target="_blank" rel="noopener">💾 99_ 결과물</a>
+            </div>
+          </details>
+
+          <div class="sec"><b>내 기준선 (5줄)</b><span id="hubBaselineState">꺼짐</span></div>
+          <div class="brief-preview empty" id="hubBaselinePreview"></div>
+          <button type="button" class="pill" id="hubBaselineEdit" style="margin-top:8px;">✏️ 5줄 기준선 수정</button>
+
+          <div class="sec"><b>프롬프트 복사</b><span>1탭</span></div>
+          <div class="pills">
+            <button type="button" class="pill" id="copyPromptA" data-copy="A">📋 A그룹 · Drive 연결용</button>
+            <button type="button" class="pill" id="copyPromptB" data-copy="B">📋 B그룹 · 5줄 기준선</button>
+          </div>
+          <details style="margin-top:8px;">
+            <summary style="padding:8px 2px;font-size:11.5px;color:var(--text-3);"><span>기존 누적요약 추출</span><span class="chev">⌄</span></summary>
+            <button type="button" class="pill" id="copyPromptC" data-copy="C" style="margin-top:6px;">🪄 추출 프롬프트 복사</button>
+          </details>
+
+          <div class="sec"><b>최신 공유 브리핑</b><span id="hubBriefingState">비어 있음</span></div>
+          <div class="brief-preview empty" id="hubBriefingPreview"></div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="btn" id="hubBriefingPaste">📋 붙여넣기</button>
+            <button type="button" class="btn primary" id="hubBriefingEdit">✏️ 수정</button>
+          </div>
+
+          <div class="sec"><b>연동 현황</b><span id="hubCount">0/15</span></div>
+          <div class="chips" id="hubChips"></div>
         </div>
       </details>
-
-      <div class="sec"><b>최신 공유 브리핑</b><span id="hubBriefingState">비어 있음</span></div>
-      <div class="glass card">
-        <div class="brief-preview empty" id="hubBriefingPreview"></div>
-        <div class="btn-row" style="margin-top:10px;">
-          <button type="button" class="btn" id="hubBriefingPaste">📋 붙여넣기</button>
-          <button type="button" class="btn primary" id="hubBriefingEdit">✏️ 수정</button>
-        </div>
-      </div>
-
-      <div class="sec"><b>프롬프트 복사</b><span>1탭</span></div>
-      <div class="pills">
-        <button type="button" class="pill" id="copyPromptA" data-copy="A">📋 A그룹 · Drive 연결용</button>
-        <button type="button" class="pill" id="copyPromptB" data-copy="B">📋 B그룹 · 5줄 기준선</button>
-      </div>
-      <details class="glass" style="margin-top:10px;">
-        <summary><span>기존 누적요약 추출</span><span class="chev">⌄</span></summary>
-        <div class="details-body" style="padding-top:0;">
-          <button type="button" class="pill" id="copyPromptC" data-copy="C">🪄 추출 프롬프트 복사</button>
-        </div>
-      </details>
-
-      <div class="sec"><b>연동 현황</b><span id="hubCount">0/15</span></div>
-      <div class="glass card">
-        <div class="chips" id="hubChips"></div>
-      </div>
     </section>
   </div>
 
@@ -812,6 +887,8 @@
     const THEME_KEY = "ai_router_theme_v1";
     const BASELINE_KEY = "ai_router_baseline_v1";
     const BRIEFING_KEY = "ai_router_briefing_v1";
+    const BRIEF_SENT_KEY = "ai_router_brief_sent_v1";
+    const BRIEF_MEMO_KEY = "ai_router_brief_memo_v1";
     const BASELINE_DEFAULT_OFF_KEY = "ai_router_baseline_default_off_v1";
     const HUB_KEY = "ai_router_hub_done_v1";
     let lastPromptRaw = "";
@@ -1576,8 +1653,9 @@
       let cfg = {};
       try { cfg = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch { cfg = {}; }
       if (typeof cfg !== "object" || !cfg) cfg = {};
-      /* 공유 브리핑 글과 토글도 같이 백업한다 */
-      cfg.briefing = { on: !!BRIEFING.on, text: BRIEFING.text || "" };
+      /* 공유 브리핑 글·토글·머리말·전달 체크도 같이 백업한다 */
+      cfg.briefing = { on: !!BRIEFING.on, text: BRIEFING.text || "", memo: !!BRIEF_MEMO };
+      cfg.sentMarks = readSent();
       const raw = JSON.stringify(cfg);
       const ok = await copyText("AIROUTER_CFG:" + btoa(unescape(encodeURIComponent(raw))));
       showToast(ok ? "📤 설정 전체 복사 완료 · 홈화면 앱에서 '넣기'" : "복사가 막혔어요");
@@ -1588,10 +1666,19 @@
         if (!txt.startsWith("AIROUTER_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
         const incoming = JSON.parse(decodeURIComponent(escape(atob(txt.slice(13)))));
         const brief = incoming && typeof incoming === "object" ? incoming.briefing : null;
+        const marks = incoming && typeof incoming === "object" ? incoming.sentMarks : null;
         const obj = sanitizeRouterCfg(incoming);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
         if (brief && typeof brief === "object" && typeof brief.text === "string") {
           saveBriefing({ on: brief.on !== false, text: brief.text });
+          if (typeof brief.memo === "boolean") saveBriefMemo(brief.memo);
+        }
+        if (marks && typeof marks === "object" && Array.isArray(marks.ids)) {
+          const ids = marks.ids.filter((x) => typeof x === "string");
+          if (typeof marks.sig === "string" && marks.sig) {
+            try { localStorage.setItem(BRIEF_SENT_KEY, JSON.stringify({ sig: marks.sig, ids: ids })); } catch {}
+          } else clearSent();
+          renderDeliver();
         }
         openSettingsModal();
         showToast("✅ 키·설정을 한 번에 넣었어요");
@@ -1714,6 +1801,7 @@
     function saveBaseline(obj) {
       BASELINE = obj;
       try { localStorage.setItem(BASELINE_KEY, JSON.stringify(obj)); } catch {}
+      renderBaselineUI();
     }
     function baselineActive() {
       return !!(BASELINE && BASELINE.on && BASELINE.text && BASELINE.text.trim());
@@ -1726,20 +1814,29 @@
       return base + "\n\n" + p;
     }
     function renderBaselineUI() {
-      const tgl = $("baselineToggle");
-      if (tgl) tgl.checked = !!BASELINE.on;
+      const chip = $("baseChip");
+      if (chip) chip.setAttribute("aria-pressed", baselineActive() ? "true" : "false");
+      const state = $("hubBaselineState");
+      if (state) state.textContent = baselineActive() ? "포함 켬" : ((BASELINE.text || "").trim() ? "꺼짐" : "비어 있음");
+      const prev = $("hubBaselinePreview");
+      if (prev) {
+        const t = (BASELINE.text || "").trim();
+        prev.textContent = t || "기준선 문구가 비어 있어요.";
+        prev.classList.toggle("empty", !t);
+      }
     }
 
-    $("baselineToggle").addEventListener("change", (e) => {
-      const on = !!e.target.checked;
-      saveBaseline({ on: on, text: BASELINE.text });
-      renderBaselineUI();
-      const el = $("resPrompt");
-      if (el && el.value.trim()) setResPromptValue(lastPromptRaw);
-      showToast(on ? "📌 기준선 포함 켬" : "기준선 포함 끔");
-    });
+    if ($("baseChip")) {
+      $("baseChip").addEventListener("click", () => {
+        const on = !BASELINE.on;
+        saveBaseline({ on: on, text: BASELINE.text });
+        const el = $("resPrompt");
+        if (el && el.value.trim()) setResPromptValue(lastPromptRaw);
+        showToast(on ? "📌 기준선 포함 켬" : "기준선 포함 끔");
+      });
+    }
 
-    $("baselineEditBtn").addEventListener("click", () => {
+    if ($("hubBaselineEdit")) $("hubBaselineEdit").addEventListener("click", () => {
       $("baselineText").value = BASELINE.text;
       $("baselineDialog").showModal();
       setTimeout(() => { try { $("baselineText").focus(); } catch {} }, 80);
@@ -1798,7 +1895,10 @@
       const savedAt = text ? (typeof next.savedAt === "number" && next.savedAt ? next.savedAt : Date.now()) : 0;
       BRIEFING = { on, text, savedAt };
       try { localStorage.setItem(BRIEFING_KEY, JSON.stringify(BRIEFING)); } catch {}
+      const inp = $("briefInput");
+      if (inp && document.activeElement !== inp && inp.value !== text) inp.value = text;
       renderBriefingUI();
+      renderDeliver();
       refreshResultPrompt();
     }
 
@@ -1824,19 +1924,27 @@
 
     function renderBriefingUI() {
       const has = !!BRIEFING.text.trim();
-      const tgl = $("briefingToggle");
+      const tgl = $("ctlBriefToggle");
       if (tgl) tgl.checked = has && !!BRIEFING.on;
       const hint = $("briefingHint");
       if (hint) hint.textContent = has ? `· ${briefingSummary()}` : "· 비어 있음";
+      const count = $("briefCount");
+      if (count) count.textContent = has ? (BRIEFING.on ? `포함 켬 · ${briefingSummary()}` : `${briefingSummary()} · 포함 꺼짐`) : "비어 있음";
       const prev = $("hubBriefingPreview");
       if (prev) {
         prev.textContent = has
           ? BRIEFING.text.trim()
-          : "아직 브리핑이 없어요. 허브에서 받은 최신 3~5줄을 붙여넣어 두면, 프롬프트를 복사할 때 [최신 공유 브리핑] 블록으로 함께 복사돼요.";
+          : "아직 브리핑이 없어요. 위 1단계에 피클이 뽑아준 3~5줄을 붙여넣으면 프롬프트에도 함께 붙어요.";
         prev.classList.toggle("empty", !has);
       }
       const state = $("hubBriefingState");
       if (state) state.textContent = has ? (BRIEFING.on ? `포함 켬 · ${briefingSummary()}` : "포함 꺼짐") : "비어 있음";
+      const memo = $("briefMemoToggle");
+      if (memo) memo.checked = !!BRIEF_MEMO;
+      const memoHint = $("briefMemoHint");
+      if (memoHint) memoHint.textContent = BRIEF_MEMO
+        ? "복사할 때 맨 앞에 “아래 내용을 내 장기 기억·맥락으로 저장해 둬:”가 붙어요."
+        : "머리말 없이 브리핑 본문만 복사돼요.";
     }
 
     function updateBriefingMeta() {
@@ -1868,20 +1976,190 @@
       return true;
     }
 
-    if ($("briefingToggle")) {
-      $("briefingToggle").addEventListener("change", (e) => {
+    /* ── “이 내용 기억해 둬” 머리말 ── */
+    const MEMO_HEADER = "아래 내용을 내 장기 기억·맥락으로 저장해 둬:\n\n";
+    let BRIEF_MEMO = true;
+    try { BRIEF_MEMO = localStorage.getItem(BRIEF_MEMO_KEY) !== "0"; } catch {}
+    function saveBriefMemo(on) {
+      BRIEF_MEMO = !!on;
+      try { localStorage.setItem(BRIEF_MEMO_KEY, BRIEF_MEMO ? "1" : "0"); } catch {}
+      const tgl = $("briefMemoToggle");
+      if (tgl) tgl.checked = BRIEF_MEMO;
+      const hint = $("briefMemoHint");
+      if (hint) hint.textContent = BRIEF_MEMO
+        ? "복사할 때 맨 앞에 “아래 내용을 내 장기 기억·맥락으로 저장해 둬:”가 붙어요."
+        : "머리말 없이 브리핑 본문만 복사돼요.";
+    }
+
+    /* ── 전달 체크: 브리핑 내용이 바뀌면 자동으로 처음부터 ── */
+    function briefSig(text) {
+      const s = String(text || "").trim();
+      let h = 5381;
+      for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+      return s.length + "-" + (h >>> 0).toString(36);
+    }
+    function readSent() {
+      try {
+        const o = JSON.parse(localStorage.getItem(BRIEF_SENT_KEY) || "null");
+        if (o && typeof o === "object") {
+          return {
+            sig: typeof o.sig === "string" ? o.sig : "",
+            ids: Array.isArray(o.ids) ? o.ids.filter((x) => typeof x === "string") : []
+          };
+        }
+      } catch {}
+      return { sig: "", ids: [] };
+    }
+    function sentIds() {
+      const s = readSent();
+      return s.sig && s.sig === briefSig(BRIEFING.text) ? s.ids : [];
+    }
+    function writeSent(ids) {
+      try { localStorage.setItem(BRIEF_SENT_KEY, JSON.stringify({ sig: briefSig(BRIEFING.text), ids: ids })); } catch {}
+    }
+    function clearSent() {
+      try { localStorage.removeItem(BRIEF_SENT_KEY); } catch {}
+    }
+    function markSent(id) {
+      const ids = sentIds();
+      if (ids.indexOf(id) < 0) ids.push(id);
+      writeSent(ids);
+    }
+
+    const DELIVER = [
+      { id: "chatgpt", role: "생활·글쓰기" },
+      { id: "claude", role: "논리·작문·코드" },
+      { id: "grok", role: "X 실시간 반응" },
+      { id: "perplexity", role: "출처 검색" },
+      { id: "gemini_free", role: "서브·가벼운 질문" },
+      { id: "chatbox", role: "무검열·자유발상" }
+    ];
+
+    function briefingDeliverText() {
+      const body = (BRIEFING.text || "").trim();
+      if (!body) return "";
+      return (BRIEF_MEMO ? MEMO_HEADER : "") + body;
+    }
+
+    function renderDeliver() {
+      const box = $("deliverGrid");
+      if (!box) return;
+      const ids = sentIds();
+      box.innerHTML = DELIVER.map((d) => {
+        const t = TOOLS[d.id];
+        if (!t) return "";
+        const done = ids.indexOf(d.id) >= 0;
+        return `<button type="button" class="dai${done ? " sent" : ""}" data-dai="${d.id}" aria-pressed="${done ? "true" : "false"}" aria-label="${t.label}에 브리핑 보내기">
+          ${getToolLogoHtml(d.id)}
+          <span class="dai-t"><span class="nm">${t.label}</span><span class="rl">${done ? "✓ 완료" : d.role}</span></span>
+        </button>`;
+      }).join("");
+    }
+
+    function openBriefView() {
+      const inp = $("briefInput");
+      if (inp && document.activeElement !== inp) inp.value = BRIEFING.text || "";
+      setTab("brief");
+      renderBriefingUI();
+      renderBaselineUI();
+      renderDeliver();
+      renderHub();
+    }
+
+    if ($("ctlBriefToggle")) {
+      $("ctlBriefToggle").addEventListener("change", (e) => {
         const want = !!e.target.checked;
         if (want && !BRIEFING.text.trim()) {
           e.target.checked = false;
-          openBriefingModal();
-          showToast("먼저 브리핑 내용을 붙여넣어 주세요");
+          openBriefView();
+          setTimeout(() => { try { $("briefInput").focus(); } catch {} }, 120);
+          showToast("먼저 브리핑을 붙여넣어 주세요");
           return;
         }
         saveBriefing({ on: want, text: BRIEFING.text, savedAt: BRIEFING.savedAt });
-        showToast(want ? "📢 최신 브리핑 포함 켬" : "최신 브리핑 포함 끔");
+        showToast(want ? "📢 브리핑 포함 켬" : "브리핑 포함 끔");
       });
     }
-    if ($("briefingEditBtn")) $("briefingEditBtn").addEventListener("click", openBriefingModal);
+    if ($("ctlDeliverBtn")) $("ctlDeliverBtn").addEventListener("click", openBriefView);
+    if ($("briefMemoToggle")) {
+      $("briefMemoToggle").addEventListener("change", (e) => {
+        saveBriefMemo(!!e.target.checked);
+        showToast(BRIEF_MEMO ? "머리말 자동 붙이기 켬" : "머리말 없이 복사");
+      });
+    }
+
+    /* ── 1단계: 붙여넣기 · 비우기 · 자동 저장 ── */
+    let briefSaveTimer = null;
+    if ($("briefInput")) {
+      $("briefInput").addEventListener("input", () => {
+        const txt = $("briefInput").value || "";
+        clearTimeout(briefSaveTimer);
+        briefSaveTimer = setTimeout(() => {
+          const nextOn = BRIEFING.text.trim() ? BRIEFING.on : !!txt.trim();
+          saveBriefing({ on: nextOn, text: txt });
+        }, 220);
+      });
+    }
+    if ($("briefPasteBtn")) {
+      $("briefPasteBtn").addEventListener("click", async () => {
+        let txt = "";
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) txt = (await navigator.clipboard.readText()) || "";
+        } catch { txt = ""; }
+        txt = txt.trim();
+        if (!txt) {
+          showToast("클립보드를 읽을 수 없어요 · 입력칸을 길게 눌러 붙여넣어 주세요");
+          try { $("briefInput").focus(); } catch {}
+          return;
+        }
+        $("briefInput").value = txt;
+        saveBriefing({ on: true, text: txt });
+        showToast("📋 붙여넣고 저장했어요");
+      });
+    }
+    if ($("briefClearBtn")) {
+      $("briefClearBtn").addEventListener("click", () => {
+        $("briefInput").value = "";
+        saveBriefing({ on: false, text: "" });
+        clearSent();
+        renderDeliver();
+        showToast("🗑️ 브리핑을 비웠어요");
+      });
+    }
+
+    /* ── 2단계: 딱 한 번 누르면 복사 + ✓ + 앱 열기 ── */
+    if ($("deliverGrid")) {
+      $("deliverGrid").addEventListener("click", async (e) => {
+        const btn = e.target.closest(".dai");
+        if (!btn) return;
+        const id = btn.dataset.dai;
+        if (!TOOLS[id]) return;
+        const txt = briefingDeliverText();
+        if (!txt) {
+          showToast("먼저 브리핑을 붙여넣어 주세요");
+          openBriefView();
+          setTimeout(() => { try { $("briefInput").focus(); } catch {} }, 120);
+          return;
+        }
+        const ok = await copyText(txt);
+        if (!ok) {
+          openTextSheet("브리핑 복사", txt);
+          showToast("복사가 막혔어요 · 길게 눌러 복사해 주세요");
+          return;
+        }
+        markSent(id);
+        renderDeliver();
+        showToast(`${TOOLS[id].label} · 복사 완료 ✓`);
+        openToolSmart(id);
+      });
+    }
+    if ($("resetSentBtn")) {
+      $("resetSentBtn").addEventListener("click", () => {
+        clearSent();
+        renderDeliver();
+        showToast("🔄 전달 체크를 초기화했어요");
+      });
+    }
     if ($("hubBriefingEdit")) $("hubBriefingEdit").addEventListener("click", openBriefingModal);
     if ($("hubBriefingPaste")) $("hubBriefingPaste").addEventListener("click", () => pasteBriefing(false));
     if ($("briefingPasteBtn")) $("briefingPasteBtn").addEventListener("click", () => pasteBriefing(true));
@@ -1898,6 +2176,8 @@
       $("briefingClearBtn").addEventListener("click", () => {
         $("briefingText").value = "";
         saveBriefing({ on: false, text: "" });
+        clearSent();
+        renderDeliver();
         updateBriefingMeta();
         $("briefingDialog").close();
         showToast("🗑️ 브리핑을 비웠어요");
@@ -2035,12 +2315,12 @@
     applyTheme(readThemeMode());
 
     function setTab(name) {
-      const isHub = name === "hub";
-      $("view-router").classList.toggle("active", !isHub);
-      $("view-hub").classList.toggle("active", isHub);
+      const isBrief = name === "brief";
+      $("view-router").classList.toggle("active", !isBrief);
+      $("view-brief").classList.toggle("active", isBrief);
       try { window.scrollTo(0, 0); } catch {}
     }
-    $("openHubBtn").addEventListener("click", () => setTab("hub"));
+    $("openHubBtn").addEventListener("click", openBriefView);
     $("backToRouterBtn").addEventListener("click", () => setTab("router"));
 
     /* ═══════════════ 입력창 ═══════════════ */
@@ -2099,6 +2379,7 @@
       function canStart(e) {
         if (e.touches.length !== 1) return false;
         if (window.scrollY > 1) return false;
+        if (!$("view-router").classList.contains("active")) return false;
         if (document.querySelector("dialog[open]")) return false;
         const t = e.target;
         if (!t || !t.closest) return false;
@@ -2244,7 +2525,10 @@
 
     /* ═══════════════ 초기화 ═══════════════ */
     renderBaselineUI();
+    if ($("briefInput")) $("briefInput").value = BRIEFING.text || "";
+    saveBriefMemo(BRIEF_MEMO);
     renderBriefingUI();
+    renderDeliver();
     renderDirectory();
     renderHistory();
     renderHub();
