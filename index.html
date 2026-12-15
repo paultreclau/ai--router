@@ -466,7 +466,7 @@
       </section>
 
       <div class="sec">
-        <b>보유 AI 15</b>
+        <b>보유 AI 17</b>
         <div class="sec-tools">
           <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
@@ -613,7 +613,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ═══════════════ 보유 AI 15종 ═══════════════ */
+    /* ═══════════════ 보유 AI 17종 ═══════════════ */
     const TOOLS = {
       gemini: { label: "제미나이", name: "제미나이 플러스 (Gemini Plus)", url: "https://gemini.google.com/app", appUrl: "googlegemini://", role: "긴 문서·이미지", quota: "플러스 유료 (여유)" },
       pickle: { label: "피클", name: "피클 (Pickle)", url: "pickle://", appUrl: "pickle://", role: "계정·실행·비서", quota: "일일 한도 절약 권장" },
@@ -629,7 +629,9 @@
       aistudio: { label: "AI 스튜디오", name: "AI 스튜디오 (Google AI Studio)", url: "https://aistudio.google.com/", role: "긴 실험·프롬프트", quota: "무료 넉넉" },
       gemini_free: { label: "제미나이 무료", name: "제미나이 무료 (2014brush)", appUrl: "x-safari-https://gemini.google.com/app", url: "https://gemini.google.com/app", role: "서브·가벼운 질문", quota: "무료 서브계정" },
       shallot: { label: "Shallot", name: "Shallot", url: "https://shallot.chat/", role: "보조·경량 메모", quota: "무료/보조" },
-      muse: { label: "Muse", name: "Muse (Meta)", url: "https://muse.ai/", role: "개인 에이전트", quota: "대용량/프로모션" }
+      muse: { label: "Muse", name: "Muse (Meta)", url: "https://muse.ai/", role: "개인 에이전트", quota: "대용량/프로모션" },
+      adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", role: "대신 전화·증명서·KTX", quota: "무료 (모두의 AI)" },
+      eeumcube: { label: "이음큐브", name: "이음큐브 (KT 모두의 AI)", url: "https://eeumcube.daum.net/", role: "정부혜택·부동산·국내 실시간", quota: "무료 (모두의 AI)" }
     };
 
     const RULES = [
@@ -672,6 +674,22 @@
         reason: "개인 계정·캘린더·메일 조회, 브라우저 실행과 GitHub 배포는 피클만 직접 처리할 수 있습니다.",
         alts: ["claude", "gemini", "genspark"],
         makePrompt: (q) => `[실행 요청]\n목표: ${q}\n조건:\n- 대상·기한·변경 범위를 먼저 확인하고, 결제·삭제·외부 발송 전에는 반드시 최종 확인을 받아줘.\n- 완료 후에는 '결과 요약 → 확인된 근거 → 남은 할 일' 순서로 짧게 보고해줘.`
+      },
+      {
+        id: "adotall",
+        strong: /에이닷|adot|대신\s*걸|대신\s*전화|증명서|등본|초본|KTX|기차\s*예매|승차권/i,
+        match: /전화|발급|예매|통화|녹음|공공\s*서류|확인|신청/i,
+        reason: "전화 대신 걸기·공공 증명서 79종 발급·KTX 예매처럼 실제로 처리해야 하는 일은 승인 후 실행하는 에이닷올이 가장 맞습니다.",
+        alts: ["pickle", "clovanote", "perplexity"],
+        makePrompt: (q) => `[에이닷올 실행 요청]\n맡길 일: ${q}\n\n[진행 조건]\n- 전화·발급·예매 전에 대상(기관·연락처·날짜·시간)과 요청 내용을 한 번 더 확인받고 승인 후 진행\n- 증명서 발급 등 PASS 본인인증이 필요한 단계는 내가 직접 한다는 전제로 미리 알려줘\n- 끝나면 '처리 결과 → 확인된 근거(접수번호·통화 요약) → 남은 할 일' 순서로 짧게 보고`
+      },
+      {
+        id: "eeumcube",
+        strong: /이음\s*큐브|eeumcube|정부\s*혜택|공공\s*혜택|혜택\s*알리미|국민비서|지원금|보조금|수당|청약|부동산|전세|월세|실거래가/i,
+        match: /혜택|신청|조회|자격|조건|찾|알려|얼마/i,
+        reason: "정부·지자체 혜택 조회와 신청, 부동산·청약 시세와 국내 실시간 정보를 한 번에 챙기는 데는 이음큐브가 가장 실용적입니다.",
+        alts: ["perplexity", "gemini", "chatgpt"],
+        makePrompt: (q) => `[이음큐브 조회 요청]\n질문: ${q}\n\n[정리 조건]\n- 내 조건(나이·소득·거주지·가구 형태)에서 실제로 해당되는 것만 추리고, 안 되는 항목은 이유를 붙여줘\n- 항목마다 [이름 | 대상·조건 | 금액·시세 | 신청·확인처 | 출처] 표로 정리\n- 신청 기한과 필요한 서류를 마지막 한 줄로 요약하고, 확인되지 않은 정보는 '확인 불가'로 표시`
       },
       {
         id: "perplexity",
@@ -800,7 +818,9 @@
       aistudio: { domain: "aistudio.google.com", emoji: "🧪" },
       gemini_free: { domain: "gemini.google.com", emoji: "✨" },
       shallot: { src: "https://shallot.chat/apple-icon.png", emoji: "🧅" },
-      muse: { domain: "muse.ai", emoji: "🪷" }
+      muse: { domain: "muse.ai", emoji: "🪷" },
+      adotall: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/4e/75/334e751e-025b-3ebb-be33-c55ed943d84d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "📞" },
+      eeumcube: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4d/a4/c1/4da4c125-fa3b-e208-f146-c3fb83e5779e/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🧊" }
     };
 
     function getToolLogoHtml(id) {
@@ -1239,6 +1259,12 @@
     }
 
     function buildSmartPrompt(q) {
+      if (/증명서|등본|초본|대신\s*걸|대신\s*전화|KTX|기차\s*예매|승차권/.test(q)) {
+        return `${q}\n\n에이닷올에 붙여넣기: 처리할 대상(기관·연락처·날짜·시간)과 요청 내용을 확인하고, PASS 본인인증이 필요한 단계와 승인 절차를 먼저 알려줘. 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.`;
+      }
+      if (/정부\s*혜택|공공\s*혜택|지원금|보조금|수당|청약|부동산|전세|월세|실거래가/.test(q)) {
+        return `${q}\n\n이음큐브에 붙여넣기: 내 조건에서 실제로 해당되는 것만 골라 [이름 | 대상·조건 | 금액·시세 | 신청·확인처] 표로 정리하고, 신청 기한과 필요한 서류를 마지막에 한 줄로 알려줘. 안 되는 항목은 이유도 붙여줘.`;
+      }
       if (/날씨|기온|비\s*오|눈\s*오|미세먼지|우산|옷차림/.test(q)) {
         return `${q}\n\n시간대별 기온·강수 확률·체감온도와 오늘 외출 시 우산이나 옷차림 팁까지 한눈에 알려줘.`;
       }
@@ -1272,7 +1298,7 @@
       const extraAi = (saved.extraAi || "").trim();
       const systemPrompt = `너는 AI 업무 분배 및 프롬프트 엔지니어링 전문가다. 사용자의 요청을 분석해 보유 AI(및 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안 2~3종을 고르고, 선택한 AI가 한 번의 응답으로 최상의 결과를 내도록 정교하고 토큰 효율적인 프롬프트를 설계해 JSON만 반환하라.
 
-보유 AI 15종 선택 기준 (가장 정확히 맞는 1순위 선택):
+보유 AI 17종 선택 기준 (가장 정확히 맞는 1순위 선택):
 - pickle: 메인 비서. 실제 계정/로그인/캘린더/메일/파일/웹앱 배포/예약·결제 실행이 꼭 필요할 때만 선택. (실행 전용이 아니면 절대 pickle을 고르지 말 것!)
 - clovanote: 회의·통화·강의 녹음 파일 음성 변환(STT) 및 회의록 요약.
 - notebooklm: 내가 올린 여러 PDF·문서·유튜브 링크 기반 환각 없는 교차 분석 및 오디오 요약.
@@ -1287,7 +1313,9 @@
 - chatgpt: 당근 판매글·자연스러운 한국어 문구·짧은 번역·간단한 질문.
 - chatbox: Chatbox One AI(무검열 대화·제약 없는 브레인스토밍·1일 100회 무료).
 - shallot: 가벼운 보조 메모·분류·간편 작업.
-- muse: 개인 AI 에이전트(긴 웹 리서치·자율 작업 분산).${extraAi ? `\n사용자 추가 보유 AI 목록(적합하면 primaryName에 이름을 직접 써서 추천 가능):\n${extraAi}` : ""}
+- muse: 개인 AI 에이전트(긴 웹 리서치·자율 작업 분산).
+- adotall: 에이닷올(SKT 모두의 AI). 전화 대신 걸기·공공 증명서 79종 발급·KTX 예매·통화녹음·노트 요약처럼 실제 처리가 필요한 일(무료, 승인·PASS 본인인증 필요).
+- eeumcube: 이음큐브(KT 모두의 AI). 정부·지자체 혜택(혜택알리미·국민비서) 조회와 신청, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보.${extraAi ? `\n사용자 추가 보유 AI 목록(적합하면 primaryName에 이름을 직접 써서 추천 가능):\n${extraAi}` : ""}
 
 프롬프트 작성 핵심 규칙 (prompt 필드):
 1. 원문 단순 복사/반복 금지: 사용자 입력을 그대로 되풀이하지 말고, 선택한 AI의 특성에 맞춰 [목표/맥락 → 필수 조건·제약 → 제외할 것 → 출력 형식] 순서로 군더더기 없이 압축해 작성하라.
@@ -1299,6 +1327,8 @@
    - grok 선택 시: 기준 기간(예: 최근 7일), 긍정/부정 반응과 핵심 쟁점 분리, 루머·홍보성 구분을 명시하라.
    - notebooklm 선택 시: 반드시 업로드된 소스 안에서만 근거를 인용하고 없으면 없다고 명시하도록 지시하라.
    - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
+   - adotall 선택 시: 전화·발급·예매 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제를 명시하라.
+   - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 신청 기한·필요 서류·출처를 포함하도록 지시하라.
    - chatgpt/claude/gemini/genspark/aistudio 선택 시: 서론 생략, 바로 활용 가능한 출력 형식을 구체적으로 지정하라.
 
 반드시 아래 JSON 형식으로만 답하라 (마크다운 코드블록 없이 순수 JSON):
