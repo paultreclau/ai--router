@@ -966,7 +966,8 @@
     function openToolSmart(id) {
       const t = TOOLS[id];
       if (!t) return;
-      if (t.appUrl && isAppSchemeLink(t.appUrl) && /^https?:\/\//i.test(String(t.url || ""))) {
+      /* x-safari-https:// 처럼 브라우저를 지정하는 값은 앱 링크가 아니므로 건드리지 않는다. */
+      if (t.appUrl && isAppSchemeLink(t.appUrl) && !/^x-safari-/i.test(t.appUrl) && /^https?:\/\//i.test(String(t.url || ""))) {
         openAppThenWeb(t);
         return;
       }
