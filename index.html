@@ -833,6 +833,7 @@
     let hiddenIds = readJsonArray(HIDDEN_TOOLS_KEY).filter((x) => typeof x === "string");
     let deletedIds = readJsonArray(DELETED_TOOLS_KEY).filter((x) => typeof x === "string" && BASE_TOOL_IDS.indexOf(x) >= 0);
     let toolMapCustom = {};
+    let toolOrder = [];
 
     /* 화면·추천이 함께 쓰는 목록을 다시 만든다. 빼기(deletedIds)와 커스텀을 반영한다. */
     function rebuildTools() {
@@ -853,9 +854,11 @@
       return BASE_TOOL_IDS.filter((id) => deletedIds.indexOf(id) < 0)
         .concat(customTools.map((t) => t.id).filter((id) => deletedIds.indexOf(id) < 0));
     }
-    /* 그리드에 실제로 보이는 AI */
+    /* 그리드에 실제로 보이는 AI — 지금 순서(toolOrder) 그대로 */
     function visibleToolIds() {
-      return allToolIds().filter((id) => hiddenIds.indexOf(id) < 0);
+      const all = allToolIds();
+      const ordered = (Array.isArray(toolOrder) && toolOrder.length) ? toolOrder : all;
+      return ordered.filter((id) => all.indexOf(id) >= 0 && hiddenIds.indexOf(id) < 0);
     }
     function pickToolId(id) {
       return TOOLS[id] ? id : firstToolId();
@@ -930,7 +933,7 @@
       return all;
     }
 
-    let toolOrder = getOrderedToolIds();
+    toolOrder = getOrderedToolIds();
 
     function saveToolOrder() {
       try { localStorage.setItem(TOOL_ORDER_KEY, JSON.stringify(toolOrder)); } catch {}
@@ -956,7 +959,7 @@
       const box = toolBox();
       if (!box) return;
       box.classList.toggle("reordering", reorderMode);
-      const ids = toolOrder.filter((id) => TOOLS[id] && hiddenIds.indexOf(id) < 0);
+      const ids = visibleToolIds().filter((id) => TOOLS[id]);
       box.innerHTML = ids.length
         ? ids.map((id) => {
             const t = TOOLS[id];
