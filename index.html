@@ -561,7 +561,8 @@
         <button type="button" class="btn primary wide" id="addToolBtn">✨ 자동 세팅 후 추가</button>
         <p class="hint" id="addToolHint" style="margin:7px 2px 0;">이름만 넣어도 서버 AI가 역할·추천 키워드·프롬프트 기준을 채우고, 아이콘·연결까지 자동으로 붙여요.</p>
         <div id="toolManagerList" style="margin-top:12px;"></div>
-        <div style="display:flex;justify-content:center;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:2px;">
+          <button type="button" id="refetchToolsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">🔄 추가 AI 연결 다시 찾기</button>
           <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 16종 복원</button>
         </div>
       </div>
@@ -940,9 +941,35 @@
       showToast._t = setTimeout(() => t.classList.remove("show"), 1800);
     }
 
+    /* 타일을 누를 때: 앱 직통 링크가 있으면 앱을 먼저 열고, 열리지 않으면(미설치) 웹으로 넘어간다. */
+    let appLaunchTimer = 0;
+    function isAppSchemeLink(value) {
+      const m = /^([a-z][a-z0-9+.-]*):/i.exec(String(value || "").trim());
+      if (!m) return false;
+      return !/^(https?|itms-apps|itms-services|mailto|tel|sms|javascript|data)$/i.test(m[1].toLowerCase());
+    }
+    function openAppThenWeb(tool) {
+      let left = false;
+      const markLeft = () => { left = true; };
+      document.addEventListener("visibilitychange", markLeft, { once: true });
+      window.addEventListener("pagehide", markLeft, { once: true });
+      try { window.location.href = tool.appUrl; } catch { }
+      clearTimeout(appLaunchTimer);
+      appLaunchTimer = setTimeout(() => {
+        document.removeEventListener("visibilitychange", markLeft);
+        window.removeEventListener("pagehide", markLeft);
+        if (left || document.hidden) return; /* 앱이 열렸다 */
+        window.location.href = tool.url;
+      }, 1300);
+    }
+
     function openToolSmart(id) {
       const t = TOOLS[id];
       if (!t) return;
+      if (t.appUrl && isAppSchemeLink(t.appUrl) && /^https?:\/\//i.test(String(t.url || ""))) {
+        openAppThenWeb(t);
+        return;
+      }
       if (t.appUrl) window.location.href = t.appUrl;
       else if (t.url) window.open(t.url, "_blank", "noopener");
     }
@@ -1907,6 +1934,8 @@
       if (hint) hint.textContent = hintDefault;
       if (!tool.url && !tool.appUrl) {
         showToast(`➕ ${tool.label} 추가 · 주소를 몰라 연결은 비어 있어요`);
+      } else if (tool.appUrl) {
+        showToast(`✨ ${tool.label} 추가 · 앱 바로 열기 연결됨`);
       } else if (info) {
         showToast(`✨ ${tool.label} 자동 세팅해서 추가했어요`);
       } else {
@@ -1915,6 +1944,60 @@
     }
 
     if ($("addToolBtn")) $("addToolBtn").addEventListener("click", addToolFlow);
+
+    /* 이미 추가해 둔 AI의 앱 직통 링크·아이콘·주소를 서버에서 다시 찾아 갱신한다.
+     * (예: 예전에 추가해 앱 링크가 비어 있는 항목을 지우지 않고 고칠 때) */
+    let refetchingTools = false;
+    async function refetchCustomTools() {
+      const btn = $("refetchToolsBtn");
+      if (refetchingTools) return;
+      if (!customTools.length) { showToast("추가한 AI가 없어요 · 위에서 먼저 추가하세요"); return; }
+      refetchingTools = true;
+      const orig = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ 다시 찾는 중…"; }
+      let changed = 0;
+      let appLinked = "";
+      for (let i = 0; i < customTools.length; i++) {
+        const t = customTools[i];
+        const target = /^https?:\/\//i.test(t.url || "") ? t.url : (t.url || (t.domain ? "https://" + t.domain : ""));
+        let info = null;
+        try { info = await lookupToolFromServer(t.label, target); } catch { }
+        if (!info) continue;
+        const next = Object.assign({}, t);
+        const scheme = cleanText(info.appUrl, 200);
+        if (scheme && /^[a-z][a-z0-9+.-]*:\/\//i.test(scheme) && !/^https?:/i.test(scheme) && next.appUrl !== scheme) {
+          next.appUrl = scheme;
+          appLinked = `${t.label} ${scheme}`;
+        }
+        const url = cleanText(info.url, 200);
+        if (!next.url && /^https?:\/\//i.test(url)) next.url = url;
+        const icon = cleanText(info.iconUrl, 300);
+        if (icon && /^https:\/\//i.test(icon) && next.iconUrl !== icon) next.iconUrl = icon;
+        if ((!next.keywords || !next.keywords.length) && Array.isArray(info.keywords)) {
+          next.keywords = info.keywords.map((k) => cleanText(k, 20)).filter(Boolean).slice(0, 12);
+        }
+        if (!next.role && info.role) next.role = cleanText(info.role, 60);
+        if (!next.guide && info.guide) next.guide = cleanText(info.guide, 240);
+        const merged = normalizeCustomTool(next);
+        if (merged && JSON.stringify(merged) !== JSON.stringify(t)) {
+          customTools[i] = merged;
+          changed += 1;
+        }
+      }
+      if (changed) {
+        writeJsonArray(CUSTOM_TOOLS_KEY, customTools);
+        rebuildTools();
+        saveToolOrder();
+        persistToolState();
+        refreshToolViews();
+      }
+      refetchingTools = false;
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
+      if (appLinked) showToast(`🔄 ${appLinked} 연결 · 이제 바로 앱이 열려요`);
+      else if (changed) showToast(`🔄 추가한 AI ${changed}개 정보를 갱신했어요`);
+      else showToast("바뀐 내용이 없어요 · 이미 최신이에요");
+    }
+    if ($("refetchToolsBtn")) $("refetchToolsBtn").addEventListener("click", refetchCustomTools);
     if ($("newToolName")) {
       $("newToolName").addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); const el = $("newToolUrl"); if (el) el.focus(); }

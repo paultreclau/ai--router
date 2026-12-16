@@ -456,6 +456,213 @@ function resolveUrl(href, base) {
   }
 }
 
+/* ═══════════ 앱 직통 실행 링크(딥링크) 추출 ═══════════
+ * 웹사이트가 앱을 여는 데 쓰는 값을 세 곳에서 확인해 쓴다.
+ *   ① <meta property="al:ios:url"> · <meta name="apple-itunes-app" content="app-id=…, app-argument=…">
+ *   ② .well-known/apple-app-site-association  (번들 ID·유니버설 링크 경로)
+ *   ③ 사이트 HTML·메인 번들에 실제로 적힌 커스텀 스킴 중 번들 ID·브랜드 낱말과 맞는 것
+ * 확인되지 않은 스킴은 만들지 않는다. */
+const NON_APP_SCHEMES = /^(https?|itms-apps|itms-services|mailto|tel|sms|javascript|data|blob|file|ftp|about)$/i;
+
+/* 사이트가 스킴을 HTML에 안 내놓는 앱은, 그 서비스가 자기 웹에서 실제로 쓰는 iOS 딥링크를
+ * 출처를 확인한 값만 적어 둔다. (지어낸 값 금지) */
+const KNOWN_APP_LINKS = [
+  {
+    bundleId: "com.naver.nep",
+    host: "bird.naver.com",
+    appUrl: "nep://feed",
+    evidence: "bird.naver.com 웹 번들 assets/AppOnly-*.js — iOS 분기 href = `nep://${route}`, Android는 intent://…package=com.naver.nep"
+  }
+];
+
+function schemeOfUrl(value) {
+  const m = /^([a-z][a-z0-9+.-]*):/i.exec(String(value == null ? "" : value).trim());
+  return m ? m[1].toLowerCase() : "";
+}
+
+function isAppSchemeUrl(value) {
+  const scheme = schemeOfUrl(value);
+  if (!scheme) return false;
+  if (NON_APP_SCHEMES.test(scheme)) return false;
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(String(value).trim());
+}
+
+function originOfUrl(raw) {
+  const s = webUrl(raw);
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    return u.origin;
+  } catch (e) {
+    return "";
+  }
+}
+
+/* head의 앱 관련 메타태그에서 iOS 딥링크·앱스토어 ID를 꺼낸다. */
+function iosAppMeta(head) {
+  const out = { deepLink: "", appStoreId: "", appName: "", universalHint: "" };
+  const metas = String(head || "").match(/<meta\b[^>]*>/gi) || [];
+  for (let i = 0; i < metas.length; i++) {
+    const tag = metas[i];
+    const prop = /(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag);
+    const content = /content\s*=\s*["']([^"']*)["']/i.exec(tag);
+    if (!prop || !content) continue;
+    const key = prop[1].trim().toLowerCase();
+    const val = cleanLookupText(decodeEntities(content[1]), 500);
+    if (!val) continue;
+    if ((key === "al:ios:url" || key === "al:ios:app_argument") && !out.deepLink && isAppSchemeUrl(val)) {
+      out.deepLink = val;
+    } else if (key === "al:ios:app_store_id" && !out.appStoreId) {
+      const id = val.replace(/[^0-9]/g, "");
+      if (id) out.appStoreId = id.slice(0, 20);
+    } else if (key === "al:ios:app_name" && !out.appName) {
+      out.appName = val.slice(0, 80);
+    } else if (key === "apple-itunes-app") {
+      const idMatch = /app-id\s*=\s*([0-9]+)/i.exec(val);
+      if (idMatch && !out.appStoreId) out.appStoreId = idMatch[1];
+      const argMatch = /app-argument\s*=\s*([^,\s]+)/i.exec(val);
+      if (argMatch) {
+        const arg = decodeEntities(argMatch[1]);
+        if (!out.deepLink && isAppSchemeUrl(arg)) out.deepLink = arg;
+        else if (!out.universalHint && /^https?:\/\//i.test(arg)) out.universalHint = arg;
+      }
+    }
+  }
+  return out;
+}
+
+/* "6379BPE45W.com.naver.nep" → "com.naver.nep" */
+function bundleIdFromAppId(appId) {
+  const s = cleanLookupText(appId, 120);
+  const dot = s.indexOf(".");
+  const id = dot > 0 ? s.slice(dot + 1) : s;
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{2,120}$/.test(id) ? id : "";
+}
+
+/* 유니버설 링크 설정(AASA)을 읽어 번들 ID와 경로를 확인한다. */
+async function fetchAasa(origin, timeoutMs) {
+  if (!origin) return null;
+  const urls = [
+    origin + "/.well-known/apple-app-site-association",
+    origin + "/apple-app-site-association"
+  ];
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const res = await fetchWithTimeout(urls[i], {
+        headers: { "User-Agent": DESKTOP_UA, Accept: "application/json,text/plain,*/*" }
+      }, timeoutMs || 3000);
+      if (!res.ok) continue;
+      const text = (await res.text()).slice(0, 200000);
+      if (!text || text.charAt(0) === "<") continue;
+      const data = JSON.parse(text);
+      const details = data && data.applinks && Array.isArray(data.applinks.details) ? data.applinks.details : [];
+      const appIds = [];
+      const paths = [];
+      details.forEach((d) => {
+        (Array.isArray(d.appIDs) ? d.appIDs : []).forEach((a) => {
+          if (typeof a === "string" && appIds.indexOf(a) < 0) appIds.push(a);
+        });
+        (Array.isArray(d.components) ? d.components : []).forEach((c) => {
+          const p = c && typeof c["/"] === "string" ? c["/"] : "";
+          if (p && paths.indexOf(p) < 0 && paths.length < 12) paths.push(p);
+        });
+      });
+      if (!appIds.length) continue;
+      return { appIds: appIds.slice(0, 6), paths: paths };
+    } catch (e) {
+      continue;
+    }
+  }
+  return null;
+}
+
+/* 스킴 이름이 될 수 있는 낱말만 모은다(이름·브랜드 별칭·번들 ID 마지막 조각·도메인 조각). */
+function schemeTokens(name, bundleId, host) {
+  const set = new Set();
+  const add = (value) => {
+    const w = String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (w.length >= 3 && w.length <= 24) set.add(w);
+  };
+  lookupTokens(name).forEach((t) => {
+    add(t);
+    const alias = KO_LATIN_ALIAS[t];
+    if (alias) add(alias);
+  });
+  const parts = String(bundleId || "").toLowerCase().split(".").filter(Boolean);
+  if (parts.length) add(parts[parts.length - 1]);
+  String(host || "").split(".").forEach(add);
+  return set;
+}
+
+/* 글 안에서 등장한 커스텀 스킴 후보 중 가장 자주 나온 것을 고른다. */
+function findSchemeInText(text, tokens) {
+  const hay = String(text || "");
+  if (!hay) return "";
+  const re = /([a-zA-Z][a-zA-Z0-9+.-]{2,24}):\/\//g;
+  const counts = {};
+  let m;
+  let guard = 0;
+  while ((m = re.exec(hay))) {
+    if (guard++ > 60000) break;
+    const scheme = m[1].toLowerCase();
+    if (NON_APP_SCHEMES.test(scheme)) continue;
+    if (tokens && tokens.size && !tokens.has(scheme)) continue;
+    counts[scheme] = (counts[scheme] || 0) + 1;
+  }
+  let best = "";
+  let bestCount = 0;
+  Object.keys(counts).forEach((scheme) => {
+    if (counts[scheme] > bestCount) { best = scheme; bestCount = counts[scheme]; }
+  });
+  return best;
+}
+
+/* 사이트 메인 번들까지 훑어 커스텀 스킴을 찾는다. 같은 출처 스크립트 최대 2개, 1.6MB까지. */
+async function findSchemeInScripts(html, baseUrl, tokens, budgetMs) {
+  if (!tokens || !tokens.size) return "";
+  const srcs = [];
+  const re = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(String(html || ""))) && srcs.length < 6) {
+    const abs = resolveUrl(decodeEntities(m[1]), baseUrl);
+    if (abs) srcs.push(abs);
+  }
+  if (!srcs.length) return "";
+  const baseHost = hostOfUrl(baseUrl);
+  const deadline = Date.now() + Math.max(1500, budgetMs || 4000);
+  let tried = 0;
+  for (let i = 0; i < srcs.length && tried < 2; i++) {
+    const host = hostOfUrl(srcs[i]);
+    if (baseHost && host && host !== baseHost && !host.endsWith("." + baseHost)) continue;
+    const left = deadline - Date.now();
+    if (left < 900) break;
+    tried += 1;
+    try {
+      const res = await fetchWithTimeout(srcs[i], {
+        headers: { "User-Agent": LOOKUP_UA, Accept: "application/javascript,text/javascript,*/*" }
+      }, Math.min(3500, left));
+      if (!res.ok) continue;
+      const text = (await res.text()).slice(0, 1600000);
+      const scheme = findSchemeInText(text, tokens);
+      if (scheme) return scheme + "://";
+    } catch (e) {
+      continue;
+    }
+  }
+  return "";
+}
+
+/* 확인된 스킴 표에서 번들 ID·도메인이 맞는 항목을 찾는다. */
+function knownAppLink(bundleId, hosts) {
+  const hostList = (Array.isArray(hosts) ? hosts : []).filter(Boolean);
+  for (let i = 0; i < KNOWN_APP_LINKS.length; i++) {
+    const row = KNOWN_APP_LINKS[i];
+    if (bundleId && row.bundleId && bundleId.toLowerCase() === row.bundleId.toLowerCase()) return row;
+    if (!bundleId && row.host && hostList.some((h) => h === row.host || h.endsWith("." + row.host))) return row;
+  }
+  return null;
+}
+
 function parseSiteHead(html, baseUrl) {
   const out = { title: "", description: "", siteName: "", icons: [], manifest: "", html: "" };
   const head = String(html || "").slice(0, 300000);
@@ -821,11 +1028,20 @@ async function handleLookup(res, body) {
     }
   }
 
-  /* 3) 공식 사이트 헤드(아이콘·설명) 조회 */
+  /* 3) 공식 사이트 헤드(아이콘·설명)·유니버설 링크 설정(AASA)을 함께 조회 */
   let site = null;
+  let aasa = null;
   if (officialUrl) {
+    const origin = originOfUrl(officialUrl);
     const left = Math.min(5000, 18000 - (Date.now() - started));
-    if (left > 1000) site = await withTimeout(fetchSiteInfo(officialUrl), left).catch(() => null);
+    if (left > 1000) {
+      const pair = await Promise.all([
+        withTimeout(fetchSiteInfo(officialUrl), left).catch(() => null),
+        withTimeout(fetchAasa(origin, 3000), Math.min(3500, left + 600)).catch(() => null)
+      ]);
+      site = pair[0];
+      aasa = pair[1];
+    }
   }
 
   /* 4) 아이콘: (1) 앱스토어 공식 앱 아이콘 > (2) 공식 사이트 apple-touch-icon/icon > (3) 확실한 도메인의 파비콘 > 이모지 */
@@ -879,14 +1095,50 @@ async function handleLookup(res, body) {
     finalUrlSource = "appstore-page";
   }
 
-  /* 7) appUrl: 사용자가 적은 커스텀 스킴 우선. 검색이 찾은 스킴은 실제 사이트 HTML에 그 스킴 문자열이 있을 때만 채택 */
+  /* 7) appUrl — 앱을 한 번에 여는 직통 링크. 확인된 값만 쓴다.
+   *    (1) 사용자가 적은 스킴  (2) 사이트 head의 al:ios:url·apple-itunes-app app-argument
+   *    (3) 번들 ID·도메인으로 확인된 값 표  (4) 사이트 HTML에 실제로 적힌 스킴
+   *    (5) 사이트 메인 번들에 적힌 스킴  (6) 검색 그라운딩 값(사이트 HTML에 있을 때만) */
+  const appBundleId = (app && app.bundleId) || (aasa && aasa.appIds.length ? bundleIdFromAppId(aasa.appIds[0]) : "");
+  const siteHosts = [hostOfUrl(officialUrl), targetHost].filter(Boolean);
+  const tokens = schemeTokens(name, appBundleId, siteHosts[0] || "");
+  const headMeta = site ? iosAppMeta(site.html) : { deepLink: "", appStoreId: "", appName: "", universalHint: "" };
+
   let appUrl = givenScheme;
+  let appUrlSource = givenScheme ? "input" : "";
+  if (!appUrl && headMeta.deepLink) { appUrl = headMeta.deepLink; appUrlSource = "meta"; }
+  if (!appUrl) {
+    const known = knownAppLink(appBundleId, siteHosts);
+    if (known) { appUrl = known.appUrl; appUrlSource = "known"; }
+  }
+  if (!appUrl && site) {
+    const fromHtml = findSchemeInText(site.html, tokens);
+    if (fromHtml) { appUrl = fromHtml + "://"; appUrlSource = "site-html"; }
+  }
+  if (!appUrl && site && 26000 - (Date.now() - started) > 2500) {
+    const fromBundle = await withTimeout(
+      findSchemeInScripts(site.html, officialUrl, tokens, Math.min(5000, 26000 - (Date.now() - started))),
+      Math.min(6000, 27000 - (Date.now() - started))
+    ).catch(() => "");
+    if (fromBundle) { appUrl = fromBundle; appUrlSource = "site-bundle"; }
+  }
   if (!appUrl && grounded && grounded.appUrl) {
     const s = cleanLookupText(grounded.appUrl, 120);
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) && !/^https?:/i.test(s)) {
       const scheme = s.split("://")[0].toLowerCase() + "://";
-      if (site && site.html && site.html.toLowerCase().indexOf(scheme) >= 0) appUrl = s;
+      if (site && site.html && site.html.toLowerCase().indexOf(scheme) >= 0) {
+        appUrl = s;
+        appUrlSource = "grounding";
+      }
     }
+  }
+
+  /* 유니버설 링크 — 앱이 안 열릴 때 여는 웹 폴백 주소(사이트가 실제로 공개한 값만) */
+  let universalUrl = headMeta.universalHint || "";
+  if (!universalUrl && aasa && aasa.paths.length) {
+    const exact = aasa.paths.filter((p) => p && p.charAt(0) === "/" && p.indexOf("*") < 0)[0] || "";
+    const origin = originOfUrl(officialUrl);
+    if (exact && origin) universalUrl = origin + exact;
   }
 
   sendJson(res, 200, {
@@ -898,6 +1150,9 @@ async function handleLookup(res, body) {
     emoji: merged.emoji,
     url: url,
     appUrl: appUrl,
+    appUrlSource: appUrlSource,
+    universalUrl: universalUrl,
+    appBundleId: appBundleId,
     iconUrl: iconUrl,
     iconSource: iconSource,
     urlSource: finalUrlSource,
