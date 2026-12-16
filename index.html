@@ -501,27 +501,38 @@
     <button type="button" class="btn wide" id="refreshAppBtn">🔄 앱 전체 새로고침 (최신 반영)</button>
     <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
     <hr class="sep" />
-    <p class="hint" style="margin:0 0 12px;">Gemini API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
-    <p class="hint" id="serverStatus" style="margin:0 0 12px;">🔌 서버 연결 확인 중…</p>
-    <div class="field">
-      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;">
-        <input type="checkbox" id="autoApiChk" checked style="width:auto;" /> 자동 실행 (Gemini 모델 자동 전환 · 3.5 → 3.8)
-      </label>
-    </div>
-    <div class="field">
-      <label for="apiKeyInput">Google AI Studio API 키 (메인)</label>
-      <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
-    </div>
-    <div class="field">
-      <label for="apiKey2Input">Google AI Studio API 키 2 (백업 · 선택)</label>
-      <input id="apiKey2Input" type="password" placeholder="AIza... (없으면 비워 두세요)" autocomplete="off" />
-      <div class="hint">메인 키가 한도 초과·오류일 때만 자동으로 이어서 씁니다.</div>
-    </div>
-    <div class="field">
-      <label for="modelInput">모델 ID</label>
-      <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
-      <div class="hint">기본: gemini-3.5-flash-lite · 자동 실행 시 gemini-3.8-flash도 시도</div>
-    </div>
+    <details id="apiKeyBlock" style="margin-top:0;">
+      <summary style="padding:6px 2px;">
+        <span>🔑 API 키 · 모델 설정</span>
+        <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+          <span id="apiKeySummaryState" style="font-size:11px;font-weight:600;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">확인 중…</span>
+          <span class="chev">⌄</span>
+        </span>
+      </summary>
+      <div style="margin-top:10px;">
+        <p class="hint" style="margin:0 0 10px;">Gemini API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
+        <p class="hint" id="serverStatus" style="margin:0 0 12px;">🔌 서버 연결 확인 중…</p>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;">
+            <input type="checkbox" id="autoApiChk" checked style="width:auto;" /> 자동 실행 (Gemini 모델 자동 전환 · 3.5 → 3.8)
+          </label>
+        </div>
+        <div class="field">
+          <label for="apiKeyInput">Google AI Studio API 키 (메인)</label>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="apiKey2Input">Google AI Studio API 키 2 (백업 · 선택)</label>
+          <input id="apiKey2Input" type="password" placeholder="AIza... (없으면 비워 두세요)" autocomplete="off" />
+          <div class="hint">메인 키가 한도 초과·오류일 때만 자동으로 이어서 씁니다.</div>
+        </div>
+        <div class="field">
+          <label for="modelInput">모델 ID</label>
+          <input id="modelInput" type="text" value="gemini-3.5-flash-lite" />
+          <div class="hint">기본: gemini-3.5-flash-lite · 자동 실행 시 gemini-3.8-flash도 시도</div>
+        </div>
+      </div>
+    </details>
     <div class="field">
       <label for="extraAiInput">내 추가 AI 메모</label>
       <textarea id="extraAiInput" rows="2" placeholder="예: Suno - 노래 제작"></textarea>
@@ -1952,10 +1963,27 @@
 
     function renderServerStatus() {
       const el = $("serverStatus");
+      if (el) {
+        if (serverState === "ready") el.textContent = "🔒 서버 키 연결됨 · 이 화면에서는 키를 넣지 않아도 바로 답변돼요";
+        else if (serverState === "none") el.textContent = "🔑 서버 키 없음 · 아래에 내 Gemini 키를 넣어 주세요";
+        else el.textContent = "🔌 서버 연결 확인 중…";
+      }
+      renderApiKeySummary();
+    }
+
+    /* 접힌 설정 요약줄: 지금 어느 키로 답변되는지 한 줄로 보여 준다. */
+    function renderApiKeySummary() {
+      const el = $("apiKeySummaryState");
       if (!el) return;
-      if (serverState === "ready") el.textContent = "🔒 서버 키 연결됨 · 이 화면에서는 키를 넣지 않아도 바로 답변돼요";
-      else if (serverState === "none") el.textContent = "🔑 서버 키 없음 · 아래에 내 Gemini 키를 넣어 주세요";
-      else el.textContent = "🔌 서버 연결 확인 중…";
+      let label;
+      try {
+        const s = getSavedSettings();
+        if ((s.keys.gemini || "").trim()) label = "🔑 내 키 저장됨";
+        else if (serverState === "ready") label = "🔒 서버 키 연결됨";
+        else if (serverState === "none") label = "키 없음 · 설정 필요";
+        else label = "확인 중…";
+      } catch { label = "확인 중…"; }
+      el.textContent = label;
     }
 
     /* 서버에 키가 있으면 서버를 먼저 쓰고, 실패하면 내 키를 이어서 쓴다. */
@@ -1981,6 +2009,10 @@
       $("extraAiInput").value = s.extraAi || "";
       const tm = $("toolManager");
       if (tm) tm.open = false;
+      /* 키·모델 영역은 열 때마다 항상 접힌 상태로 시작한다. */
+      const ak = $("apiKeyBlock");
+      if (ak) ak.open = false;
+      renderApiKeySummary();
       renderToolManager();
       $("settingsDialog").showModal();
     }
