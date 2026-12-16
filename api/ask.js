@@ -24,6 +24,9 @@ const MAX_BODY_BYTES = 200 * 1024;
 
 const LOOKUP_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+/* 앱스토어 페이지는 아이폰 UA로 요청하면 itms-appss:// 로 301 리다이렉트되므로 데스크톱 UA를 쓴다. */
+const DESKTOP_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 const EXCLUDE_LINK_HOSTS =
   /(^|\.)(apple\.com|mzstatic\.com|icloud\.com|google\.com|gstatic\.com|facebook\.com|twitter\.com|x\.com|youtube\.com|instagram\.com|linkedin\.com|tiktok\.com|github\.com)$/i;
 const KO_LATIN_ALIAS = {
@@ -392,7 +395,8 @@ async function findOfficialSiteFromAppStore(app) {
   let html = "";
   try {
     const res = await fetchWithTimeout(pageUrl, {
-      headers: { "User-Agent": LOOKUP_UA, "Accept-Language": "ko-KR,ko;q=0.9", Accept: "text/html,application/xhtml+xml" }
+      headers: { "User-Agent": DESKTOP_UA, "Accept-Language": "ko-KR,ko;q=0.9", Accept: "text/html,application/xhtml+xml" },
+      redirect: "follow"
     }, 6000);
     html = (await res.text()).slice(0, 700000);
   } catch (e) {
