@@ -550,6 +550,7 @@
     <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
     <hr class="sep" />
     <p class="hint" style="margin:0 0 12px;">Gemini API 키는 이 아이폰 브라우저에만 저장되고 어디에도 전송되지 않아요.</p>
+    <p class="hint" id="serverStatus" style="margin:0 0 12px;">🔌 서버 연결 확인 중…</p>
     <div class="field">
       <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;">
         <input type="checkbox" id="autoApiChk" checked style="width:auto;" /> 자동 실행 (Gemini 모델 자동 전환 · 3.5 → 3.8)
@@ -1282,7 +1283,7 @@
       if (!q) { showToast("할 일을 먼저 적어 주세요"); return; }
 
       const saved = getSavedSettings();
-      const candidates = getApiCandidates();
+      const candidates = await getCandidates();
       if (!candidates.length) { runRuleEngine(q); return; }
 
       const extraAi = (saved.extraAi || "").trim();
@@ -1327,22 +1328,7 @@
       for (let idx = 0; idx < candidates.length; idx++) {
         const cand = candidates[idx];
         try {
-          let rawText = "";
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: `${systemPrompt}\n\n사용자 목적: ${q}` }] }],
-              generationConfig: { temperature: 0.15 }
-            })
-          });
-          if (!res.ok) {
-            let detail = "";
-            try { const ej = await res.json(); detail = ej?.error?.message || ""; } catch {}
-            throw new Error(`HTTP ${res.status}${detail ? " - " + detail : ""}`);
-          }
-          const data = await res.json();
-          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const rawText = await callGeminiText(cand, `${systemPrompt}\n\n사용자 목적: ${q}`, 0.15);
 
           const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
           const m = cleaned.match(/\{[\s\S]*\}/);
@@ -1509,8 +1495,60 @@
       return out;
     }
 
+    /* ═══════════════ 서버 키 연결 (/api/ask · Vercel) ═══════════════ */
+    const SERVER_API_PATH = "/api/ask";
+    let serverState = "unknown"; /* unknown | ready | none */
+    let serverProbe = null;
+
+    function serverApiUrl() {
+      if (location.protocol !== "http:" && location.protocol !== "https:") return "";
+      try { return new URL(SERVER_API_PATH, location.href).toString(); } catch { return ""; }
+    }
+
+    /* 서버에 Gemini 키가 들어 있는지 한 번만 확인한다. GitHub Pages처럼 서버가 없으면 404 → 없음. */
+    function probeServerApi() {
+      if (serverProbe) return serverProbe;
+      const url = serverApiUrl();
+      if (!url) { serverState = "none"; return Promise.resolve(false); }
+      serverProbe = (async () => {
+        try {
+          const res = await fetch(url, { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+          if (!res.ok) throw new Error("no server");
+          const data = await res.json();
+          serverState = (data && data.server === true && data.configured === true) ? "ready" : "none";
+        } catch {
+          serverState = "none";
+        }
+        renderServerStatus();
+        return serverState === "ready";
+      })();
+      return serverProbe;
+    }
+
+    function renderServerStatus() {
+      const el = $("serverStatus");
+      if (!el) return;
+      if (serverState === "ready") el.textContent = "🔒 서버 키 연결됨 · 이 화면에서는 키를 넣지 않아도 바로 답변돼요";
+      else if (serverState === "none") el.textContent = "🔑 서버 키 없음 · 아래에 내 Gemini 키를 넣어 주세요";
+      else el.textContent = "🔌 서버 연결 확인 중…";
+    }
+
+    /* 서버에 키가 있으면 서버를 먼저 쓰고, 실패하면 내 키를 이어서 쓴다. */
+    function getServerCandidates() {
+      if (serverState !== "ready") return [];
+      const saved = getSavedSettings();
+      return [{ prov: "server", key: "", model: normalizeGeminiModel(saved.models.gemini), label: "서버 키" }];
+    }
+
+    async function getCandidates() {
+      await probeServerApi();
+      return [...getServerCandidates(), ...getApiCandidates()];
+    }
+
     function openSettingsModal() {
       const s = getSavedSettings();
+      probeServerApi();
+      renderServerStatus();
       $("autoApiChk").checked = s.autoApi;
       $("apiKeyInput").value = s.keys.gemini;
       $("apiKey2Input").value = s.keys.gemini2;
@@ -1569,13 +1607,14 @@
       }
     } catch {}
 
-    /* ═══════════════ 즉시 답변 (Gemini 3.5 → 3.8 → 백업 키) ═══════════════ */
-    async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3) {
+    /* ═══════════════ 즉시 답변 (서버 키 → Gemini 3.5 → 3.8 → 내 백업 키) ═══════════════ */
+    async function callGeminiText(cand, promptText, temp = 0.3) {
+      if (cand && cand.prov === "server") return callServerApi(cand, promptText, temp);
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `${sysPrompt}\n\n요청:\n${userPrompt}` }] }],
+          contents: [{ parts: [{ text: promptText }] }],
           generationConfig: { temperature: temp }
         })
       });
@@ -1588,10 +1627,33 @@
       return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     }
 
+    /* 서버 함수가 내 Gemini 키를 대신 불러 준다. 키는 브라우저로 오지 않는다. */
+    async function callServerApi(cand, promptText, temp = 0.3) {
+      const res = await fetch(serverApiUrl() || SERVER_API_PATH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: promptText, model: cand.model, temperature: temp })
+      });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        const detail = data && (data.error || data.message) ? String(data.error || data.message) : "";
+        throw new Error(`서버 HTTP ${res.status}${detail ? " - " + detail : ""}`);
+      }
+      const text = (data && data.text) || "";
+      if (!text.trim()) throw new Error("빈 응답");
+      if (data.model) cand.model = data.model;
+      return text;
+    }
+
+    async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3) {
+      return callGeminiText(cand, `${sysPrompt}\n\n요청:\n${userPrompt}`, temp);
+    }
+
     async function runDirectAnswer(query) {
       const q = (query || "").trim();
       if (!q) { showToast("질문을 먼저 적어 주세요"); return; }
-      const candidates = getApiCandidates();
+      const candidates = await getCandidates();
       if (!candidates.length) {
         showToast("먼저 ⚙️에서 API 키를 저장해 주세요");
         openSettingsModal();
@@ -1966,7 +2028,7 @@
       const btn = $("recommendBtn");
       const orig = btn.textContent;
       btn.disabled = true;
-      const hasKey = getApiCandidates().length > 0;
+      const hasKey = (await getCandidates()).length > 0;
       if (hasKey) {
         btn.textContent = "🧠 분석 중";
         await runAiEngine(q);
