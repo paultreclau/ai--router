@@ -1948,6 +1948,12 @@
     /* 이미 추가해 둔 AI의 앱 직통 링크·아이콘·주소를 서버에서 다시 찾아 갱신한다.
      * (예: 예전에 추가해 앱 링크가 비어 있는 항목을 지우지 않고 고칠 때) */
     let refetchingTools = false;
+    /* 다시 찾기 결과로 실제 바뀐 값이 있는지 비교하는 서명 */
+    function toolStateKey(t) {
+      if (!t) return "";
+      return [t.appUrl || "", t.url || "", t.iconUrl || "", t.role || "", t.guide || "", t.emoji || "",
+        (Array.isArray(t.keywords) ? t.keywords.join("|") : "")].join("§");
+    }
     async function refetchCustomTools() {
       const btn = $("refetchToolsBtn");
       if (refetchingTools) return;
@@ -1979,7 +1985,7 @@
         if (!next.role && info.role) next.role = cleanText(info.role, 60);
         if (!next.guide && info.guide) next.guide = cleanText(info.guide, 240);
         const merged = normalizeCustomTool(next);
-        if (merged && JSON.stringify(merged) !== JSON.stringify(t)) {
+        if (merged && toolStateKey(merged) !== toolStateKey(t)) {
           customTools[i] = merged;
           changed += 1;
         }
