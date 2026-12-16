@@ -501,6 +501,25 @@
     <button type="button" class="btn wide" id="refreshAppBtn">🔄 앱 전체 새로고침 (최신 반영)</button>
     <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
     <hr class="sep" />
+    <details id="toolManager" style="margin-top:0;">
+      <summary style="padding:6px 2px;"><span>🛠️ 보유 AI 관리</span><span class="chev">⌄</span></summary>
+      <div style="margin-top:10px;">
+        <div class="field" style="margin-bottom:8px;">
+          <label for="newToolName">+ 새 AI 추가 · 이름</label>
+          <input id="newToolName" type="text" placeholder="예: Suno" autocomplete="off" autocapitalize="off" />
+        </div>
+        <div class="field" style="margin-bottom:9px;">
+          <label for="newToolUrl">주소 또는 스킴</label>
+          <input id="newToolUrl" type="text" placeholder="예: https://suno.com 또는 suno.com" autocomplete="off" autocapitalize="off" inputmode="url" />
+        </div>
+        <button type="button" class="btn primary wide" id="addToolBtn">✨ 자동 세팅 후 추가</button>
+        <p class="hint" id="addToolHint" style="margin:7px 2px 0;">이름만 넣어도 서버 AI가 역할·추천 키워드·프롬프트 기준을 채우고, 아이콘·연결까지 자동으로 붙여요.</p>
+        <div id="toolManagerList" style="margin-top:12px;"></div>
+        <div style="display:flex;justify-content:center;">
+          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 16종 복원</button>
+        </div>
+      </div>
+    </details>
     <details id="apiKeyBlock" style="margin-top:0;">
       <summary style="padding:6px 2px;">
         <span>🔑 API 키 · 모델 설정</span>
@@ -542,25 +561,6 @@
       <button type="button" class="btn" id="importRouterCfgBtn">📥 한 번에 넣기</button>
     </div>
     <hr class="sep" />
-    <details id="toolManager" style="margin-top:0;">
-      <summary style="padding:6px 2px;"><span>🛠️ 보유 AI 관리</span><span class="chev">⌄</span></summary>
-      <div style="margin-top:10px;">
-        <div class="field" style="margin-bottom:8px;">
-          <label for="newToolName">+ 새 AI 추가 · 이름</label>
-          <input id="newToolName" type="text" placeholder="예: Suno" autocomplete="off" autocapitalize="off" />
-        </div>
-        <div class="field" style="margin-bottom:9px;">
-          <label for="newToolUrl">주소 또는 스킴</label>
-          <input id="newToolUrl" type="text" placeholder="예: https://suno.com 또는 suno.com" autocomplete="off" autocapitalize="off" inputmode="url" />
-        </div>
-        <button type="button" class="btn primary wide" id="addToolBtn">✨ 자동 세팅 후 추가</button>
-        <p class="hint" id="addToolHint" style="margin:7px 2px 0;">이름만 넣어도 서버 AI가 역할·추천 키워드·프롬프트 기준을 채우고, 아이콘·연결까지 자동으로 붙여요.</p>
-        <div id="toolManagerList" style="margin-top:12px;"></div>
-        <div style="display:flex;justify-content:center;">
-          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 16종 복원</button>
-        </div>
-      </div>
-    </details>
     <div class="btn-row" style="margin-top:14px;">
       <button type="button" class="btn" id="closeSettings">닫기</button>
       <button type="button" class="btn primary" id="saveSettings">저장</button>
