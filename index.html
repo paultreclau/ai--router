@@ -869,6 +869,9 @@
         .map((k) => cleanText(k, 20))
         .filter(Boolean)
         .slice(0, 12);
+      /* 서버·앱스토어가 찾아준 공식 아이콘(https)은 그대로 유지하고, 없을 때만 도메인 파비콘으로 채운다. */
+      const rawIcon = cleanText(raw.iconUrl, 300);
+      const iconUrl = /^https:\/\/[^\s"'<>]+$/i.test(rawIcon) ? rawIcon : (domain ? faviconUrl(domain, 128) : "");
       return {
         id: id,
         label: label,
@@ -881,7 +884,7 @@
         guide: cleanText(raw.guide, 240),
         domain: domain,
         emoji: cleanText(raw.emoji, 8),
-        iconUrl: domain ? faviconUrl(domain, 128) : "",
+        iconUrl: iconUrl,
         custom: true
       };
     }
@@ -1786,13 +1789,12 @@
 사용자가 적은 주소: ${target || "(없음)"}
 
 반환 형식 (마크다운·설명 없이 순수 JSON):
-{"role":"한 줄 역할 (예: 노래·음악 생성)","keywords":["이 AI를 고르면 좋은 한국어 요청 낱말 6~10개"],"guide":"이 AI에 프롬프트를 넣을 때의 작성 기준 1~2문장","url":"공식 웹 주소 (https:// 포함)","emoji":"서비스를 나타내는 이모지 1개"}
+{"role":"한 줄 역할 (예: 노래·음악 생성)","keywords":["이 AI를 고르면 좋은 한국어 요청 낱말 6~10개"],"guide":"이 AI에 프롬프트를 넣을 때의 작성 기준 1~2문장","url":"공식 웹 주소 (https:// 포함, 확실할 때만)","emoji":"서비스를 나타내는 이모지 1개"}
 
 조건:
 - 실제 서비스면 사실대로, 잘 모르면 이름과 주소에서 합리적으로 추정해 채워라.
 - keywords는 '노래', '작곡', '가사'처럼 짧은 낱말 위주로.
-- url은 사용자가 적은 주소가 https:// 로 시작하면 그대로, 커스텀 스킴이거나 비어 있으면 공식 웹 주소를 채워라.
-- 없는 서비스라도 url을 지어내지 말고 빈 문자열로 둘 수 있다.`;
+- url은 사용자가 적은 주소가 https:// 로 시작하면 그대로, 커스텀 스킴이거나 비어 있으면 이 서비스의 공식 웹 주소가 확실할 때만 채워라. 모르면 빈 문자열로 두고, 다른 AI 서비스(예: gemini.google.com)의 주소를 절대 넣지 마라.`;
 
       for (let i = 0; i < candidates.length; i++) {
         try {
@@ -1812,7 +1814,8 @@
       const given = normalizeTarget(target);
       const fromAi = normalizeTarget(guess.url);
       const url = given.url || fromAi.url;
-      const appUrl = given.appUrl;
+      const extraScheme = cleanText(guess.appUrl, 200);
+      const appUrl = given.appUrl || (/^[a-z][a-z0-9+.-]*:\/\//i.test(extraScheme) && !/^https?:/i.test(extraScheme) ? extraScheme : "");
       let domain = domainOf(url);
       if (!domain) domain = domainOf(guess.url);
       const keywords = [];
@@ -1824,6 +1827,9 @@
       defaultKeywordsFor(name, domain).forEach(pushKw);
       const role = cleanText(guess.role, 60) || "직접 추가한 AI";
       const guide = cleanText(guess.guide, 240) || defaultGuideFor(name, role);
+      /* 서버·앱스토어가 찾아준 공식 아이콘(https)은 그대로 쓰고, 없을 때만 도메인 파비콘으로 채운다. */
+      const rawIcon = cleanText(guess.iconUrl, 300);
+      const iconUrl = /^https:\/\/[^\s"'<>]+$/i.test(rawIcon) ? rawIcon : (domain ? faviconUrl(domain, 128) : "");
       return {
         id: "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         label: name,
@@ -1836,7 +1842,7 @@
         guide: guide,
         domain: domain,
         emoji: pickEmoji(guess.emoji),
-        iconUrl: domain ? faviconUrl(domain, 128) : "",
+        iconUrl: iconUrl,
         custom: true
       };
     }
@@ -1851,6 +1857,25 @@
       saveToolOrder();
       persistToolState();
       refreshToolViews();
+    }
+
+    /* 서버(/api/ask · Vercel)에 새 AI 공식 아이콘·주소·역할을 실시간 조회한다. 서버가 없으면 null. */
+    async function lookupToolFromServer(name, target) {
+      let candidates = [];
+      try { candidates = await getCandidates(); } catch { return null; }
+      if (!candidates.some((c) => c.prov === "server")) return null;
+      try {
+        const res = await fetch(serverApiUrl() || SERVER_API_PATH, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "lookup", name: name, target: target || "" })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data || data.ok !== true) return null;
+        if (!data.role && !data.url && !data.iconUrl && !(Array.isArray(data.keywords) && data.keywords.length)) return null;
+        return data;
+      } catch { return null; }
     }
 
     async function addToolFlow() {
@@ -1869,9 +1894,10 @@
       const orig = btn.textContent;
       btn.disabled = true;
       btn.textContent = "⏳ 자동 세팅 중";
-      if (hint) hint.textContent = "서버 AI가 역할·추천 키워드를 채우는 중이에요…";
+      if (hint) hint.textContent = "공식 아이콘·주소와 역할·추천 키워드를 찾는 중이에요…";
       let info = null;
-      try { info = await analyzeNewTool(name, target); } catch {}
+      try { info = await lookupToolFromServer(name, target); } catch {}
+      if (!info) { try { info = await analyzeNewTool(name, target); } catch {} }
       const tool = buildCustomTool(name, target, info);
       addCustomTool(tool);
       btn.disabled = false;
