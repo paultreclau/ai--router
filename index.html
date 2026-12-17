@@ -176,6 +176,35 @@
       background: var(--danger-soft); color: var(--danger);
     }
 
+    /* 질문 사진 첨부 (최대 4장) */
+    .photo-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+    .photo-pill {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+      padding: 7px 13px; border-radius: 999px;
+      border: 1px solid var(--glass-line); background: var(--surface-2); color: var(--text-2);
+      font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.3;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .photo-pill:active { transform: scale(0.94); }
+    .photo-hint {
+      min-width: 0; font-size: 11px; font-weight: 600; color: var(--text-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .photo-strip { display: flex; gap: 8px; margin-top: 9px; overflow-x: auto; padding-bottom: 2px; }
+    .thumb {
+      position: relative; flex: 0 0 auto; width: 62px; height: 62px; border-radius: 13px;
+      overflow: hidden; border: 1px solid var(--glass-line); background: var(--surface-2);
+    }
+    .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .thumb-x {
+      position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0;
+      border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.66); color: #fff;
+      font-family: inherit; font-size: 12px; line-height: 1; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .thumb-x:active { transform: scale(0.9); }
+
     /* AI 바로가기 */
     .sec {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -480,6 +509,12 @@
       <div class="glass card">
         <div id="privacyAlert" class="privacy hidden">⚠️ 개인정보가 보여요. 외부 AI 대신 피클에 맡기는 걸 권합니다.</div>
         <textarea id="goalInput" rows="4" placeholder="무엇을 할까요? (예: 당근 판매글, 최저가 비교)"></textarea>
+        <div class="photo-row">
+          <button type="button" class="photo-pill" id="photoPickBtn" aria-label="사진 첨부">📷 사진</button>
+          <span class="photo-hint" id="photoHint">최대 4장 · 사진만으로도 질문돼요</span>
+        </div>
+        <div class="photo-strip hidden" id="photoStrip" aria-label="첨부한 사진"></div>
+        <input type="file" id="photoInput" accept="image/*" multiple hidden />
         <div class="acts">
           <button type="button" class="act" id="directBtn">💬 즉시 답변</button>
           <button type="button" class="act primary" id="recommendBtn">✨ 추천 &amp; 복사</button>
@@ -1698,7 +1733,8 @@
     /* ═══════════════ AI 정밀 분석 ═══════════════ */
     async function runAiEngine(query) {
       const q = (query || "").trim();
-      if (!q) { showToast("할 일을 먼저 적어 주세요"); return; }
+      const photos = attachedPhotos.slice();
+      if (!q && !photos.length) { showToast("할 일이나 사진을 먼저 넣어 주세요"); return; }
 
       const saved = getSavedSettings();
       const candidates = await getCandidates();
@@ -1742,10 +1778,14 @@
 {"primaryId":"위 목록의 id","primaryName":"선택한 AI 이름","alts":["대안id1","대안id2","대안id3"],"reason":"한 줄 이유","prompt":"선택한 AI에 바로 붙여넣을 정교하고 효율적인 최적 프롬프트"}`;
 
       let lastErr = null;
+      /* 사진이 함께 왔으면 그 내용을 보고 AI를 고르게 한다. (사진이 없을 땐 기존 동작 그대로) */
+      const photoNote = photos.length
+        ? `\n\n[첨부 사진 ${photos.length}장] 사용자가 사진을 함께 첨부했다. 사진 속 내용(코드·문서·상품·화면·글자)을 실제로 보고 판단해 그 내용에 가장 맞는 AI를 고르라. prompt에는 사진을 함께 보라는 전제를 한 줄 넣되, 사진 속 글자를 옮겨 적으라고 하지 말고 사진 자체를 보고 판단하라고 지시하라.`
+        : "";
       for (let idx = 0; idx < candidates.length; idx++) {
         const cand = candidates[idx];
         try {
-          const rawText = await callGeminiText(cand, `${systemPrompt}\n\n사용자 목적: ${q}`, 0.15);
+          const rawText = await callGeminiText(cand, `${systemPrompt}${photoNote}\n\n사용자 목적: ${q || "(첨부한 사진)"}`, 0.15, photos);
 
           const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
           const m = cleaned.match(/\{[\s\S]*\}/);
@@ -2312,14 +2352,122 @@
       }
     } catch {}
 
+    /* ═══════════════ 질문 사진 첨부 (최대 4장 · 긴 변 1280px JPEG 0.85) ═══════════════ */
+    const MAX_PHOTOS = 4;
+    const PHOTO_MAX_EDGE = 1280;
+    const PHOTO_QUALITY = 0.85;
+    const PHOTO_TOTAL_CHARS = 3500000; /* base64 합계 상한(약 2.6MB) — 서버 본문 한도 안쪽 */
+    let attachedPhotos = [];
+
+    function renderPhotoStrip() {
+      const strip = $("photoStrip");
+      const hint = $("photoHint");
+      if (!strip) return;
+      strip.innerHTML = attachedPhotos.map((p) =>
+        `<div class="thumb"><img src="${p.dataUrl}" alt="첨부 사진"><button type="button" class="thumb-x" data-photo-del="${p.id}" aria-label="사진 삭제">✕</button></div>`
+      ).join("");
+      strip.classList.toggle("hidden", attachedPhotos.length === 0);
+      if (hint) {
+        hint.textContent = attachedPhotos.length
+          ? `${attachedPhotos.length}/${MAX_PHOTOS}장 · 사진만으로도 질문돼요`
+          : `최대 ${MAX_PHOTOS}장 · 사진만으로도 질문돼요`;
+      }
+    }
+
+    function clearPhotos() {
+      attachedPhotos = [];
+      renderPhotoStrip();
+    }
+
+    /* 사진 한 장을 긴 변 1280px JPEG로 줄여 base64를 만든다. */
+    function loadPhotoFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("읽기 실패"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("열 수 없는 형식"));
+          img.onload = () => {
+            try {
+              const iw = img.naturalWidth || img.width;
+              const ih = img.naturalHeight || img.height;
+              if (!iw || !ih) throw new Error("크기 없음");
+              const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(iw, ih));
+              const w = Math.max(1, Math.round(iw * scale));
+              const h = Math.max(1, Math.round(ih * scale));
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
+              const comma = dataUrl.indexOf(",");
+              if (comma < 0) throw new Error("변환 실패");
+              resolve({ mimeType: "image/jpeg", data: dataUrl.slice(comma + 1), dataUrl: dataUrl });
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addPhotoFiles(files) {
+      const list = Array.from(files || []).filter((f) => f && (/^image\//i.test(f.type || "") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name || "")));
+      if (!list.length) { showToast("사진 파일만 붙일 수 있어요"); return; }
+      const room = MAX_PHOTOS - attachedPhotos.length;
+      if (room <= 0) { showToast(`사진은 ${MAX_PHOTOS}장까지 붙일 수 있어요`); return; }
+      const picked = list.slice(0, room);
+      let added = 0;
+      let full = false;
+      for (let i = 0; i < picked.length; i++) {
+        try {
+          const photo = await loadPhotoFile(picked[i]);
+          const used = attachedPhotos.reduce((sum, p) => sum + p.data.length, 0);
+          if (used + photo.data.length > PHOTO_TOTAL_CHARS) { full = true; break; }
+          attachedPhotos.push(Object.assign({ id: `p${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}` }, photo));
+          added++;
+        } catch {
+          showToast("이 사진은 열 수 없어요 · 다른 사진으로 해보세요");
+        }
+      }
+      renderPhotoStrip();
+      if (full) showToast("사진 용량이 커서 여기까지만 붙였어요");
+      else if (list.length > room) showToast(`사진은 ${MAX_PHOTOS}장까지라 ${added}장만 붙였어요`);
+    }
+
+    function removePhoto(id) {
+      attachedPhotos = attachedPhotos.filter((p) => p.id !== id);
+      renderPhotoStrip();
+    }
+
+    $("photoPickBtn").addEventListener("click", () => $("photoInput").click());
+    $("photoInput").addEventListener("change", async (e) => {
+      const input = e.target;
+      await addPhotoFiles(input.files);
+      try { input.value = ""; } catch {}
+    });
+    $("photoStrip").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-photo-del]");
+      if (!btn) return;
+      removePhoto(btn.dataset.photoDel);
+    });
+
     /* ═══════════════ 즉시 답변 (서버 키 → Gemini 3.5 → 3.8 → 내 백업 키) ═══════════════ */
-    async function callGeminiText(cand, promptText, temp = 0.3) {
-      if (cand && cand.prov === "server") return callServerApi(cand, promptText, temp);
+    async function callGeminiText(cand, promptText, temp = 0.3, images = []) {
+      if (cand && cand.prov === "server") return callServerApi(cand, promptText, temp, images);
+      const parts = [{ text: promptText }].concat(
+        (images || []).map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data } }))
+      );
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(cand.key)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
+          contents: [{ parts: parts }],
           generationConfig: { temperature: temp }
         })
       });
@@ -2333,11 +2481,15 @@
     }
 
     /* 서버 함수가 내 Gemini 키를 대신 불러 준다. 키는 브라우저로 오지 않는다. */
-    async function callServerApi(cand, promptText, temp = 0.3) {
+    async function callServerApi(cand, promptText, temp = 0.3, images = []) {
+      const payload = { prompt: promptText, model: cand.model, temperature: temp };
+      if (images && images.length) {
+        payload.images = images.map((img) => ({ mimeType: img.mimeType, data: img.data }));
+      }
       const res = await fetch(serverApiUrl() || SERVER_API_PATH, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText, model: cand.model, temperature: temp })
+        body: JSON.stringify(payload)
       });
       let data = null;
       try { data = await res.json(); } catch {}
@@ -2351,13 +2503,14 @@
       return text;
     }
 
-    async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3) {
-      return callGeminiText(cand, `${sysPrompt}\n\n요청:\n${userPrompt}`, temp);
+    async function callProviderRaw(cand, sysPrompt, userPrompt, temp = 0.3, images = []) {
+      return callGeminiText(cand, `${sysPrompt}\n\n요청:\n${userPrompt}`, temp, images);
     }
 
     async function runDirectAnswer(query) {
       const q = (query || "").trim();
-      if (!q) { showToast("질문을 먼저 적어 주세요"); return; }
+      const photos = attachedPhotos.slice();
+      if (!q && !photos.length) { showToast("질문이나 사진을 먼저 넣어 주세요"); return; }
       lastDirectQuery = q;
       const candidates = await getCandidates();
       if (!candidates.length) {
@@ -2371,17 +2524,19 @@
       dBtn.disabled = true; dBtn.textContent = "⏳ 답변 중";
       if (rBtn) rBtn.disabled = true;
 
-      const sysPrompt = `너는 유능하고 간결한 한국어 개인 비서다.\n[답변 방식] 서론·인사·배경 설명 없이 결론부터 1~2줄로. 글·문구 요청은 최종 완성본부터.\n- 필요한 근거만 2~3줄로 간단히. 표·목록 요청은 그 형식 그대로.\n- 마지막에 바로 이어갈 선택지 2~3개 또는 확인 질문 1개.\n- 딱딱한 보고서체 대신 짧고 읽기 쉬운 자연스러운 존댓말.\n- 사실 확인이 필요한 최신 정보나 모르는 내용은 추측하지 말고 "확인 필요"로 표시하라.`;
+      const sysPrompt = `너는 유능하고 간결한 한국어 개인 비서다.\n[답변 방식] 서론·인사·배경 설명 없이 결론부터 1~2줄로. 글·문구 요청은 최종 완성본부터.\n- 필요한 근거만 2~3줄로 간단히. 표·목록 요청은 그 형식 그대로.\n- 마지막에 바로 이어갈 선택지 2~3개 또는 확인 질문 1개.\n- 딱딱한 보고서체 대신 짧고 읽기 쉬운 자연스러운 존댓말.\n- 사실 확인이 필요한 최신 정보나 모르는 내용은 추측하지 말고 "확인 필요"로 표시하라.${photos.length ? "\n- 사진이 함께 왔으면 사진 속 글자·제품·화면·문서를 먼저 읽고, 사진에서 확인되는 것만 근거로 답하라." : ""}`;
+      const askText = q || "첨부한 사진을 자세히 보고 알려 주세요.";
 
       let ok = false;
       const errs = [];
       for (let i = 0; i < candidates.length; i++) {
         const cand = candidates[i];
         try {
-          const text = await callProviderRaw(cand, sysPrompt, q, 0.35);
+          const text = await callProviderRaw(cand, sysPrompt, askText, 0.35, photos);
           if (!text.trim()) throw new Error("빈 응답");
           $("directBadge").textContent = `💬 즉시 답변 · ${cand.label}`;
-          $("directTitle").textContent = q.length > 26 ? q.slice(0, 26) + "…" : q;
+          const titleSrc = q || `📷 사진 ${photos.length}장`;
+          $("directTitle").textContent = titleSrc.length > 26 ? titleSrc.slice(0, 26) + "…" : titleSrc;
           $("directOutput").textContent = text.trim();
           $("directAnswerCard").classList.remove("hidden");
           $("directAnswerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2552,14 +2707,16 @@
     function clearComposer() {
       const el = $("goalInput");
       const had = !!el.value.trim();
+      const hadPhotos = attachedPhotos.length > 0;
       el.value = "";
+      clearPhotos();
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
       checkPrivacyWarning("");
       autoGrowGoalInput();
       let closed = false;
       if (!$("resultCard").classList.contains("hidden")) { $("resultCard").classList.add("hidden"); closed = true; }
       if (!$("directAnswerCard").classList.contains("hidden")) { $("directAnswerCard").classList.add("hidden"); closed = true; }
-      showToast(had ? "🧹 입력창을 비웠어요" : closed ? "🧹 결과를 비웠어요" : "비울 내용이 없어요");
+      showToast(had || hadPhotos ? "🧹 입력창을 비웠어요" : closed ? "🧹 결과를 비웠어요" : "비울 내용이 없어요");
     }
 
     (function initPullToClear() {
@@ -2626,8 +2783,9 @@
     $("directBtn").addEventListener("click", () => runDirectAnswer($("goalInput").value));
 
     $("recommendBtn").addEventListener("click", async () => {
-      const q = $("goalInput").value.trim();
-      if (!q) { showToast("할 일을 먼저 적어 주세요"); $("goalInput").focus(); return; }
+      const typed = $("goalInput").value.trim();
+      const q = typed || (attachedPhotos.length ? "첨부한 사진을 보고 알려 주세요" : "");
+      if (!q) { showToast("할 일이나 사진을 먼저 넣어 주세요"); $("goalInput").focus(); return; }
       const btn = $("recommendBtn");
       const orig = btn.textContent;
       btn.disabled = true;
@@ -2643,7 +2801,8 @@
       const txt = $("resPrompt").value;
       if ($("resultCard").classList.contains("hidden") || !txt) return;
       const ok = await copyText(txt);
-      showToast(ok ? "✨ 프롬프트 복사 완료 · AI를 열어 붙여넣으세요" : "✨ 추천 완료 · 복사 버튼을 눌러 주세요");
+      const photoNote = attachedPhotos.length ? ` · 사진 ${attachedPhotos.length}장은 연 AI 앱에 직접 붙여넣기` : "";
+      showToast(ok ? `✨ 프롬프트 복사 완료${photoNote || " · AI를 열어 붙여넣으세요"}` : "✨ 추천 완료 · 복사 버튼을 눌러 주세요");
     });
 
     $("closeDirectBtn").addEventListener("click", () => $("directAnswerCard").classList.add("hidden"));
@@ -2667,7 +2826,7 @@
       if (!toolId) return;
       const ok = await copyText($("resPrompt").value);
       if (!ok) { openTextSheet("프롬프트 복사", $("resPrompt").value); return; }
-      showToast("복사 완료 · 앱을 엽니다");
+      showToast(attachedPhotos.length ? `복사 완료 · 사진 ${attachedPhotos.length}장은 앱에서 직접 첨부` : "복사 완료 · 앱을 엽니다");
       openToolSmart(toolId);
     });
     $("resAlts").addEventListener("click", async (e) => {
@@ -2731,6 +2890,7 @@
     renderDirectory();
     renderHistory();
     renderToolManager();
+    renderPhotoStrip();
   </script>
 </body>
 </html>

@@ -4,7 +4,7 @@
  *   GEMINI_API_KEY_1 (메인) → 실패·한도 초과 시 GEMINI_API_KEY_2 (백업) 자동 폴백
  *
  * 요청 (JSON)
- *   { prompt, model?, temperature? }              ← 프롬프트 문자열 하나
+ *   { prompt, model?, temperature?, images? }     ← 프롬프트 + 사진(inlineData) 최대 4장
  *   { systemPrompt, userPrompt, model? }          ← 시스템/사용자 프롬프트를 나눠 보내도 됨
  *   { mode: "lookup", name, target? }             ← 새 AI 추가용 실시간 공식 정보 조회
  * 응답 (JSON)
@@ -20,7 +20,9 @@ const PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.8-flash";
 const DEFAULT_TEMPERATURE = 0.3;
 const TIMEOUT_MS = 25000;
-const MAX_BODY_BYTES = 200 * 1024;
+const MAX_BODY_BYTES = 4 * 1024 * 1024; /* 질문 사진(base64)을 실어 보내도 되도록 넉넉히 */
+const MAX_IMAGES = 4; /* 질문 한 번에 붙일 수 있는 사진 수 */
+const IMAGE_MIME = /^image\/(jpeg|png|webp|gif|heic|heif)$/i;
 
 const LOOKUP_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -118,6 +120,29 @@ function buildPrompt(body) {
   return system || user;
 }
 
+/* 브라우저가 보낸 사진(리사이즈된 JPEG base64)을 검증해 inlineData 파트로 바꿈다. */
+function sanitizeImages(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    const raw = value[i];
+    if (!raw || typeof raw !== "object") continue;
+    const mimeType = String(raw.mimeType || "").trim().toLowerCase();
+    if (!IMAGE_MIME.test(mimeType)) continue;
+    let data = String(raw.data || "").trim();
+    if (data.slice(0, 5).toLowerCase() === "data:") {
+      const comma = data.indexOf(",");
+      if (comma < 0) continue;
+      data = data.slice(comma + 1);
+    }
+    data = data.replace(/\s+/g, "");
+    if (data.length < 32 || !/^[A-Za-z0-9+/=]+$/.test(data)) continue;
+    out.push({ mimeType: mimeType, data: data });
+    if (out.length >= MAX_IMAGES) break;
+  }
+  return out;
+}
+
 function scrub(text, keys) {
   let out = String(text || "");
   keys.forEach((key) => {
@@ -137,9 +162,15 @@ function sameOrigin(req) {
   }
 }
 
-async function callGemini(model, key, prompt, temperature, timeoutMs) {
+async function callGemini(model, key, prompt, temperature, timeoutMs, images) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || TIMEOUT_MS);
+  const parts = [];
+  if (prompt) parts.push({ text: prompt });
+  (images || []).forEach((img) => {
+    parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+  });
+  if (!parts.length) parts.push({ text: "첨부한 사진을 자세히 보고 알려 주세요." });
   try {
     const res = await fetch(
       GEMINI_ENDPOINT + encodeURIComponent(model) + ":generateContent",
@@ -150,7 +181,7 @@ async function callGemini(model, key, prompt, temperature, timeoutMs) {
           "x-goog-api-key": key
         },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts: parts }],
           generationConfig: { temperature: temperature }
         }),
         signal: controller.signal
@@ -1180,7 +1211,9 @@ module.exports = async function handler(req, res) {
       keys: keys.length,
       primaryModel: PRIMARY_MODEL,
       fallbackModel: FALLBACK_MODEL,
-      supportsLookup: true
+      supportsLookup: true,
+      supportsImages: true,
+      maxImages: MAX_IMAGES
     });
     return;
   }
@@ -1223,8 +1256,9 @@ module.exports = async function handler(req, res) {
   }
 
   const prompt = buildPrompt(body);
-  if (!prompt) {
-    sendJson(res, 400, { error: "물어볼 내용(prompt)이 비어 있어요" });
+  const images = sanitizeImages(body && body.images);
+  if (!prompt && !images.length) {
+    sendJson(res, 400, { error: "물어볼 내용(prompt)이나 사진이 필요해요" });
     return;
   }
 
@@ -1239,7 +1273,7 @@ module.exports = async function handler(req, res) {
     for (let m = 0; m < models.length; m++) {
       const model = models[m];
       try {
-        const text = await callGemini(model, key, prompt.slice(0, 60000), temperature);
+        const text = await callGemini(model, key, prompt.slice(0, 60000), temperature, TIMEOUT_MS, images);
         sendJson(res, 200, { text: text, model: model, keyIndex: k + 1 });
         return;
       } catch (error) {
