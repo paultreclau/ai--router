@@ -620,6 +620,7 @@
         <button type="button" class="btn primary wide" id="addToolBtn">✨ 자동 세팅 후 추가</button>
         <p class="hint" id="addToolHint" style="margin:7px 2px 0;">이름만 넣어도 서버 AI가 역할·추천 키워드·프롬프트 기준을 채우고, 아이콘·연결까지 자동으로 붙여요.</p>
         <div id="toolManagerList" style="margin-top:12px;"></div>
+        <p class="hint" id="toolManagerHint" style="margin:7px 2px 0;">👁️/🙈는 목록에서만 숨겨요 · 숨긴 AI도 추천&복사·그대로 토스·대안 후보에는 그대로 나와요.</p>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:2px;">
           <button type="button" id="refetchToolsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">🔄 추가 AI 연결 다시 찾기</button>
           <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 17종 복원</button>
@@ -721,7 +722,8 @@
     };
     const BASE_TOOL_IDS = Object.keys(BASE_TOOLS);
 
-    /* 지금 쓰는 목록 — 직접 추가한 AI를 더하고, 감춤·빼기를 뺀 결과. rebuildTools()가 채운다. */
+    /* 지금 쓰는 목록 — 직접 추가한 AI를 더하고, 빼기(deletedIds)를 뺀 결과. rebuildTools()가 채운다.
+       목록에서 숨긴(hiddenIds) AI도 여기 남아 추천 후보로 쓰인다. */
     let TOOLS = {};
 
     const RULES = [
@@ -1011,11 +1013,17 @@
       return BASE_TOOL_IDS.filter((id) => deletedIds.indexOf(id) < 0)
         .concat(customTools.map((t) => t.id).filter((id) => deletedIds.indexOf(id) < 0));
     }
-    /* 그리드에 실제로 보이는 AI — 지금 순서(toolOrder) 그대로 */
-    function visibleToolIds() {
+    /* 보유한 AI 전체(감춘 것 포함) — 추천 후보의 기준 */
+    function ownedToolIds() {
       const all = allToolIds();
       const ordered = (Array.isArray(toolOrder) && toolOrder.length) ? toolOrder : all;
-      return ordered.filter((id) => all.indexOf(id) >= 0 && hiddenIds.indexOf(id) < 0);
+      const out = ordered.filter((id) => all.indexOf(id) >= 0);
+      all.forEach((id) => { if (out.indexOf(id) < 0) out.push(id); });
+      return out;
+    }
+    /* 그리드에 실제로 보이는 AI — 지금 순서(toolOrder) 그대로 · 감춤(hiddenIds)만 여기서 뺀다 */
+    function visibleToolIds() {
+      return ownedToolIds().filter((id) => hiddenIds.indexOf(id) < 0);
     }
     function pickToolId(id) {
       return TOOLS[id] ? id : firstToolId();
@@ -1217,11 +1225,12 @@
     function refreshToolViews() {
       renderDirectory();
       renderToolManager();
-      /* 지금 결과 카드에 떠 있는 AI를 감추거나 뺐다면 그 결과도 감춘다. */
+      /* 결과 카드에 떠 있는 AI를 목록에서 뺐을 때만 결과도 감춘다.
+         목록에서 숨긴(감춘) AI는 추천에 계속 쓰이므로 결과 카드는 그대로 둔다. */
       const card = $("resultCard");
       if (card && !card.classList.contains("hidden")) {
         const shown = $("openAiLink") ? $("openAiLink").dataset.toolId : "";
-        if (shown && (!TOOLS[shown] || hiddenIds.indexOf(shown) >= 0)) card.classList.add("hidden");
+        if (shown && !TOOLS[shown]) card.classList.add("hidden");
       }
     }
 
@@ -1234,7 +1243,7 @@
         showToast(`${t.label} 다시 보이기`);
       } else {
         hiddenIds.push(id);
-        showToast(`${t.label} 감췄어요 · 그리드·추천에서 빠져요`);
+        showToast(`${t.label} 목록에서 숨겼어요 · 추천엔 그대로`);
       }
       writeJsonArray(HIDDEN_TOOLS_KEY, hiddenIds);
       persistToolState();
@@ -1577,7 +1586,7 @@
     }
 
     function renderResult({ mode, modeLabel, primaryId, alts, reason, prompt, skipHistory, raw }) {
-      /* 그사이 감추거나 뺀 AI면 지금 보이는 첫 AI로 넘긴다. */
+      /* 그사이 목록에서 뺀 AI면 지금 보이는 첫 AI로 넘긴다(숨긴 AI는 그대로 추천). */
       const pid = TOOLS[primaryId] ? primaryId : firstToolId();
       const p = TOOLS[pid] || { label: primaryId || "AI", url: "#" };
       const badge = $("modeBadge");
@@ -1612,10 +1621,11 @@
     }
 
     /* ═══════════════ 규칙 추천 ═══════════════ */
-    /* 직접 추가한 AI도 기본 17종과 똑같이 규칙 추천에 참여한다 (키워드 매칭). */
+    /* 직접 추가한 AI도 기본 17종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
+       목록에서 숨긴 AI도 추천 후보에는 그대로 들어간다. */
     function customRules() {
       return customTools
-        .filter((t) => TOOLS[t.id] && hiddenIds.indexOf(t.id) < 0)
+        .filter((t) => TOOLS[t.id])
         .map((t) => {
           const words = (Array.isArray(t.keywords) ? t.keywords : [])
             .map((k) => cleanText(k, 20))
@@ -1661,11 +1671,11 @@
         ? (typeof o.promptText === "string" ? o.promptText : q)
         : withOriginal(q, built);
       if (!q) { showToast("할 일을 먼저 적어 주세요"); return; }
-      if (!visibleToolIds().length) {
+      if (!ownedToolIds().filter((id) => TOOLS[id]).length) {
         showToast("보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하세요");
         return;
       }
-      /* 감춤·빼기 한 AI는 규칙 후보에서도 뺀다. */
+      /* 목록에서 뺀 AI는 규칙 후보에서도 뺀다(숨긴 AI는 후보에 그대로). */
       const ranked = scoreRules(q).filter((x) => TOOLS[x.rule.id]);
       const top = ranked[0];
       if (top && top.score > 0) {
@@ -1745,10 +1755,10 @@
       eeumcube: "이음큐브(KT 모두의 AI). 정부·지자체 혜택(혜택알리미·국민비서) 조회와 신청, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보."
     };
 
-    /* 지금 보이는 AI만 골라 추천 기준 줄을 만든다 (감춤·빼기 자동 반영). */
+    /* 보유한 AI 전체(감춘 것 포함)를 추천 기준 줄로 만든다 (빼기만 자동 반영). */
     function buildToolPromptLines() {
-      return toolOrder
-        .filter((id) => TOOLS[id] && hiddenIds.indexOf(id) < 0)
+      return ownedToolIds()
+        .filter((id) => TOOLS[id])
         .map((id) => {
           const t = TOOLS[id];
           const base = TOOL_PROMPT_LINES[id];
@@ -1784,7 +1794,7 @@
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포 등 실행 전용. 실행이 아니면 절대 pickle을 고르지 말 것.
 - 추가·커스텀 AI(예: 네이버 버드 등)도 역할이 요청에 더 잘 맞으면 기본 AI와 똑같이 공정하게 1순위·대안 후보로 포함하라.
 
-보유 AI ${visibleToolIds().length}종 선택 기준 (가장 정확히 맞는 1순위 선택):\n${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모(적합하면 해당 AI를 추천):\n${extraAi}` : ""}
+보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종 선택 기준 (가장 정확히 맞는 1순위 선택):\n${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모(적합하면 해당 AI를 추천):\n${extraAi}` : ""}
 
 프롬프트 작성 핵심 규칙 (prompt 필드):
 1. 원문 단순 복사/반복 금지: 사용자 입력을 그대로 되풀이하지 말고, 선택한 AI의 특성에 맞춰 [목표/맥락 → 필수 조건·제약 → 제외할 것 → 출력 형식] 순서로 군더더기 없이 압축해 작성하라. 프롬프트 전체는 6줄 이내로 짧게.
@@ -1869,7 +1879,7 @@
     }
 
     /* ═══════════════ 🎯 그대로 토스 — AI만 추천, 원문은 손대지 않음 ═══════════════ */
-    /* 보이는 AI 중 가장 적합한 1순위와 이유만 받는다. 프롬프트는 새로 쓰지 않는다. */
+    /* 보유 AI 전체(목록에서 숨긴 AI 포함) 중 가장 적합한 1순위와 이유만 받는다. 프롬프트는 새로 쓰지 않는다. */
     async function askBestTool(candidates, askText, photos) {
       const saved = getSavedSettings();
       const extraAi = (saved.extraAi || "").trim();
@@ -1884,7 +1894,7 @@
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포처럼 직접 실행할 때만. 실행이 아니면 절대 고르지 말 것.
 - 그 밖의 보유 AI·직접 추가 AI도 역할이 더 맞으면 기본 AI와 똑같이 공정하게 1순위·대안에 넣어라.
 
-보유 AI ${visibleToolIds().length}종:
+보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종:
 ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}` : ""}
 
 반드시 아래 JSON 형식으로만 답하라 (마크다운 코드블록 없이 순수 JSON):
