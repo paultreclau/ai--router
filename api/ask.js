@@ -165,12 +165,12 @@ function sameOrigin(req) {
 async function callGemini(model, key, prompt, temperature, timeoutMs, images) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || TIMEOUT_MS);
-  const parts = [];
-  if (prompt) parts.push({ text: prompt });
+  const geminiParts = [];
+  if (prompt) geminiParts.push({ text: prompt });
   (images || []).forEach((img) => {
-    parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+    geminiParts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
   });
-  if (!parts.length) parts.push({ text: "첨부한 사진을 자세히 보고 알려 주세요." });
+  if (!geminiParts.length) geminiParts.push({ text: "첨부한 사진을 자세히 보고 알려 주세요." });
   try {
     const res = await fetch(
       GEMINI_ENDPOINT + encodeURIComponent(model) + ":generateContent",
@@ -181,7 +181,7 @@ async function callGemini(model, key, prompt, temperature, timeoutMs, images) {
           "x-goog-api-key": key
         },
         body: JSON.stringify({
-          contents: [{ parts: parts }],
+          contents: [{ parts: geminiParts }],
           generationConfig: { temperature: temperature }
         }),
         signal: controller.signal
