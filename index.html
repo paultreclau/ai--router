@@ -714,7 +714,7 @@
       genspark: { label: "젠스파크", name: "젠스파크 (Genspark)", url: "https://www.genspark.ai/", role: "보고서·PPT", quota: "무료 크레딧" },
       aistudio: { label: "AI 스튜디오", name: "AI 스튜디오 (Google AI Studio)", url: "https://aistudio.google.com/", role: "긴 실험·프롬프트", quota: "무료 넉넉" },
       gemini_free: { label: "제미나이 무료", name: "제미나이 무료 (2014brush)", appUrl: "x-safari-https://gemini.google.com/app", url: "https://gemini.google.com/app", role: "서브·가벼운 질문", quota: "무료 서브계정" },
-      gemini_free_agent: { label: "제미나이 에이전트", name: "무료 제미나이 에이전트 (2014brush)", appUrl: "x-safari-https://gemini.google.com/agent", url: "https://gemini.google.com/agent", role: "에이전트 직통·무료", quota: "무료 서브계정" },
+      gemini_free_agent: { label: "제미전트", name: "제미전트 (Gemini Agent · 메인 계정)", appUrl: "x-safari-https://gemini.google.com/u/0/agent", url: "https://gemini.google.com/u/0/agent", role: "메인 계정 에이전트", quota: "메인 계정 (Plus)" },
       shallot: { label: "Shallot", name: "Shallot", url: "https://shallot.chat/", role: "보조·경량 메모", quota: "무료/보조" },
       muse: { label: "Muse", name: "Muse (Meta)", url: "https://muse.ai/", appUrl: "hatch://", role: "개인 에이전트", quota: "대용량/프로모션" },
       adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", appUrl: "skt.adot://", role: "대신 전화·증명서·KTX", quota: "무료 (모두의 AI)" },
@@ -834,11 +834,11 @@
       },
       {
         id: "gemini_free_agent",
-        strong: /제미나이\s*에이전트|무료\s*제미나이\s*에이전트|gemini\s*(?:무료\s*)?에이전트|gemini_free_agent/i,
+        strong: /제미전트|제미나이\s*에이전트|무료\s*제미나이\s*에이전트|gemini\s*(?:메인\s*)?에이전트|gemini_free_agent/i,
         match: null,
-        reason: "무료 제미나이 서브계정의 에이전트 모드로 조사·예약 작업을 맡길 때는 에이전트 직통 타일이 맞습니다.",
+        reason: "메인 계정의 제미전트(제미나이 에이전트)로 Gmail·Drive 문서 정리, 조사·예약 작업을 맡길 때는 에이전트 직통 타일이 맞습니다.",
         alts: ["gemini_free", "gemini", "muse"],
-        makePrompt: (q) => `[제미나이 에이전트] ${q}\n\n- 목표·기간·완료 기준을 먼저 정하고 단계별 계획으로 진행.\n- 메일 발송·예약·결제·수정처럼 되돌리기 어려운 단계는 실행 전에 확인을 받아줘.\n- 끝나면 결과·근거 링크·남은 일만 짧게 정리.`
+        makePrompt: (q) => `[제미전트] ${q}\n\n- 목표·기간·완료 기준을 먼저 정하고 단계별 계획으로 진행.\n- 메일 발송·예약·결제·수정처럼 되돌리기 어려운 단계는 실행 전에 확인을 받아줘.\n- 끝나면 결과·근거 링크·남은 일만 짧게 정리.`
       },
       {
         id: "muse",
@@ -1743,7 +1743,7 @@
       aistudio: "대용량 코드/장문을 통째로 넣고 시스템 프롬프트·모델 응답을 무료로 정밀 테스트할 때.",
       gemini: "제미나이 플러스(유료, 긴 문맥·한도 넉넉). PDF·캡처 여러 장·유튜브·긴 자료 분석 등 무거운 작업 1순위. 그림/콘티·장문 초안도.",
       gemini_free: "제미나이 무료 서브계정(플러스 한도 분산, 메인 이력과 분리하고 싶은 가벼운 질문·이미지).",
-      gemini_free_agent: "무료 제미나이 서브계정의 에이전트 모드 직통(장시간 자율 조사·예약 작업·메일/일정 요약처럼 백그라운드로 진행하는 에이전트 작업을 무료 한도에서 맡길 때).",
+      gemini_free_agent: "제미전트 — 메인 계정의 제미나이 에이전트 직통(장시간 자율 조사·Gmail 대량 정리·Drive/Docs/Sheets·유튜브 긴 요약처럼 구글 생태계 안에서 백그라운드로 진행하는 작업을 맡길 때).",
       perplexity: "출처 링크가 필요한 최신 팩트체크·스펙·정책 비교 조사 1순위. 공식 URL 포함, 가맹점·판매처 목록.",
       keyring: "서브 정찰병(개인정보 0%). 실명·주소·계정 없이 공개 조건 쇼핑 최저가·배송비 비교만 맡김.",
       grok: "X(트위터) 실시간 반응·트렌드·직설적 비교 의견 1순위. 여론·속보.",
@@ -1810,7 +1810,7 @@
    - grok 선택 시: 기준 기간(예: 최근 7일), 긍정/부정 반응과 핵심 쟁점 분리, 직설적 비교 의견, 루머·홍보성 구분을 명시하라.
    - notebooklm 선택 시: 반드시 업로드된 소스 안에서만 근거를 인용하고 없으면 없다고 명시하도록 지시하라.
    - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
-   - gemini_free_agent 선택 시: 에이전트가 스스로 조사·예약 작업을 진행하도록 목표·기간·완료 기준을 적고, 발송·결제·수정 전 확인 단계를 포함하라.
+   - gemini_free_agent(제미전트) 선택 시: 에이전트가 스스로 조사·예약 작업을 진행하도록 목표·기간·완료 기준을 적고, 발송·결제·수정 전 확인 단계를 포함하라.
    - adotall 선택 시: 전화·발급·예매 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제를 명시하라.
    - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 신청 기한·필요 서류·출처를 포함하도록 지시하라.
    - genspark/aistudio 선택 시: 서론 생략, 바로 활용 가능한 출력 형식을 구체적으로 지정하라.
