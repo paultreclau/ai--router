@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=6" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=8" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -502,6 +502,89 @@
       font-family: inherit; font-size: 16px; line-height: 1.55; resize: vertical;
       -webkit-user-select: text; user-select: text; outline: none;
     }
+    /* 🛟 인수인계 시트 — Apple 리퀴드 글래스 바텀 시트 */
+    dialog.handoff-sheet {
+      position: fixed; inset: auto 0 0 0; margin: 0 auto;
+      width: min(100vw, 520px); max-width: 520px; max-height: 88vh;
+      padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+      border: 1px solid var(--glass-line); border-bottom: 0;
+      border-radius: 28px 28px 0 0;
+      background: var(--glass); color: var(--text);
+      box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.28);
+      -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+      overflow: hidden auto; overscroll-behavior: contain;
+    }
+    dialog.handoff-sheet[open] { animation: hs-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    dialog.handoff-sheet::backdrop {
+      background: rgba(0, 0, 0, 0.42);
+      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      animation: hs-fade 0.24s ease;
+    }
+    @keyframes hs-rise { from { transform: translateY(34px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes hs-fade { from { opacity: 0; } to { opacity: 1; } }
+    .hs-grab { width: 38px; height: 5px; border-radius: 999px; background: rgba(120, 120, 128, 0.38); margin: 0 auto 12px; }
+    .hs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 2px 12px; }
+    .hs-head h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; }
+    .hs-sub { margin: 3px 0 0; font-size: 12px; font-weight: 600; color: var(--text-3); letter-spacing: -0.01em; }
+    .hs-close {
+      flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--glass-line); background: var(--surface-2); color: var(--text-2);
+      font-family: inherit; font-size: 12.5px; font-weight: 800; line-height: 1;
+      display: grid; place-items: center; cursor: pointer; transition: transform 0.12s ease;
+    }
+    .hs-close:active { transform: scale(0.92); }
+    .hs-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .hs-btn {
+      min-height: 70px; padding: 12px 11px; border-radius: 18px;
+      border: 1px solid var(--glass-line); background: var(--surface-2); color: var(--text);
+      font-family: inherit; display: flex; flex-direction: column; align-items: flex-start;
+      justify-content: center; gap: 3px; text-align: left; cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .hs-btn:active { transform: scale(0.97); }
+    .hs-btn.primary {
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      color: #fff; border-color: transparent; box-shadow: 0 8px 20px rgba(10, 132, 255, 0.24);
+    }
+    .hs-btn-main { font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+    .hs-btn-sub { font-size: 10.5px; font-weight: 650; line-height: 1.35; letter-spacing: -0.02em; color: var(--text-3); }
+    .hs-btn.primary .hs-btn-sub { color: rgba(255, 255, 255, 0.88); }
+    .hs-preview { margin-top: 13px; }
+    .hs-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; }
+    .hs-preview-label { font-size: 11.5px; font-weight: 700; color: var(--text-2); letter-spacing: -0.01em; }
+    .hs-seg {
+      display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px;
+      border: 1px solid var(--glass-line); background: var(--surface-2);
+    }
+    .hs-seg button {
+      height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+      color: var(--text-2); font-family: inherit; font-size: 11px; font-weight: 700;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hs-seg button[aria-pressed="true"] {
+      background: var(--glass); color: var(--text);
+      box-shadow: 0 1px 3px rgba(20, 20, 30, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    html[data-theme="dark"] .hs-seg button[aria-pressed="true"] {
+      background: rgba(120, 120, 128, 0.42);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    #handoffPreview {
+      width: 100%; min-height: 150px; max-height: 30vh; padding: 11px 12px;
+      border-radius: 14px; border: 1px solid var(--hairline); background: var(--field); color: var(--text);
+      font-family: inherit; font-size: 14px; line-height: 1.55; resize: none; outline: none;
+      -webkit-user-select: text; user-select: text; white-space: pre-wrap;
+    }
+    #handoffPreview:focus { border-color: var(--accent); }
+    .hs-hint { margin: 7px 2px 0; font-size: 11px; font-weight: 600; color: var(--text-3); line-height: 1.4; }
+    .hs-hint.warn { color: var(--danger); font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) {
+      dialog.handoff-sheet[open], dialog.handoff-sheet::backdrop { animation: none; }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      dialog.handoff-sheet { background: var(--dialog); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
     @media (max-width: 360px) {
       .act { font-size: 13.5px; }
       .acts.trio { gap: 5px; }
@@ -515,7 +598,7 @@
     <header class="top">
       <h1>AI 라우터</h1>
       <div class="icons">
-        <button type="button" class="handoff" id="handoffBtn" title="뮤즈·제미전트에 인수인계 문구 복사" aria-label="인수인계 문구 복사">🛟 인수인계</button>
+        <button type="button" class="handoff" id="handoffBtn" title="인수인계 문구 복사 (에이전트용 · 일반 AI용)" aria-label="인수인계 시트 열기">🛟 인수인계</button>
         <button class="ic" id="openSettings" title="설정" aria-label="설정">⚙️</button>
       </div>
     </header>
@@ -705,6 +788,38 @@
     <div class="btn-row" style="margin-top:12px;">
       <button type="button" class="btn" id="textSheetClose">닫기</button>
       <button type="button" class="btn primary" id="textSheetCopy">다시 복사</button>
+    </div>
+  </dialog>
+
+  <dialog id="handoffSheet" class="handoff-sheet" aria-labelledby="handoffSheetTitle">
+    <div class="hs-grab" aria-hidden="true"></div>
+    <div class="hs-head">
+      <div>
+        <h3 id="handoffSheetTitle">🛟 인수인계</h3>
+        <p class="hs-sub">붙여넣을 곳에 맞게 골라 복사하세요</p>
+      </div>
+      <button type="button" class="hs-close" id="handoffSheetClose" aria-label="인수인계 시트 닫기">✕</button>
+    </div>
+    <div class="hs-actions">
+      <button type="button" class="hs-btn primary" id="handoffAgentCopy">
+        <span class="hs-btn-main">에이전트용 복사</span>
+        <span class="hs-btn-sub">뮤즈·제미전트 · Drive 문서 3개 연동</span>
+      </button>
+      <button type="button" class="hs-btn" id="handoffGeneralCopy">
+        <span class="hs-btn-main">일반 AI용 복사</span>
+        <span class="hs-btn-sub">ChatGPT·Claude 등 · 범용 프롬프트 틀 (본문은 피클 현재에서 복사)</span>
+      </button>
+    </div>
+    <div class="hs-preview">
+      <div class="hs-preview-head">
+        <span class="hs-preview-label">미리보기</span>
+        <div class="hs-seg" role="group" aria-label="미리보기 종류">
+          <button type="button" id="handoffSegAgent" aria-pressed="false">에이전트용</button>
+          <button type="button" id="handoffSegGeneral" aria-pressed="true">일반 AI용</button>
+        </div>
+      </div>
+      <textarea id="handoffPreview" rows="7" readonly spellcheck="false" aria-label="복사할 문구 미리보기"></textarea>
+      <p class="hs-hint" id="handoffHint">자동 복사가 막히면 아래 글을 길게 눌러 전체 선택 후 복사할 수 있어요.</p>
     </div>
   </dialog>
 
@@ -1995,10 +2110,12 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
           ta.value = text;
           ta.style.position = "fixed";
           ta.style.opacity = "0";
-          document.body.appendChild(ta);
+          /* 모달 시트가 열려 있으면 시트 안에 붙여야 선택·복사가 막히지 않는다 */
+          const host = document.querySelector("dialog[open]") || document.body;
+          host.appendChild(ta);
           ta.select();
           const ok = document.execCommand("copy");
-          document.body.removeChild(ta);
+          host.removeChild(ta);
           return ok;
         } catch { return false; }
       }
@@ -2021,7 +2138,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       return false;
     }
 
-    /* ═══════════════ 이어받기 (뮤즈·제미전트 인계 문구 복사) ═══════════════ */
+    /* ═══════════════ 인수인계 시트 (에이전트용 · 일반 AI용 복사) ═══════════════ */
     const HANDOFF_TEXT = [
       "이어받아. 아래 Google Drive 문서를 순서대로 읽고, 결론(가까운 마감 3개)·남은 할 일·다음 1순위만 짧게 보고해줘.",
       "1) 00_AI_통합_프로필_업무지침서 (19AJz-Nk4PusMEV5Q2esJ5yk9wf2Ff2JzOGkbkz9fcIQ)",
@@ -2029,10 +2146,67 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       "3) 03_AI_작업_공유로그 상단 5줄 (1OMl38L4Q5DwQ6eqXnkIjkpLoRElfFVHAhPMTcnLuDbA)",
       "[경계] 내가 직접 시킨 일은 최대 성능으로 즉시 진행. 안 시킨 전화·결제·삭제·발송·허브 외 Drive 접근만 실행 전 확인. 공유 문서에 개인정보 기록 금지."
     ].join("\n");
-    $("handoffBtn").addEventListener("click", async () => {
-      const ok = await copyText(HANDOFF_TEXT);
-      if (ok) { showToast("복사됨! 뮤즈·제미전트에 붙여넣으세요"); return; }
-      openTextSheet("인수인계 문구", HANDOFF_TEXT);
+    /* ChatGPT·Claude 등 일반 AI용 — 개인정보 0건 범용 프롬프트 틀 (본문은 비공개 '피클 현재'에서 붙여넣기) */
+    const GENERAL_HANDOFF_TEXT = [
+      "아래는 나의 현재 마감·할 일·예약 요약이야. 처음부터 다시 설명하지 않고 바로 이어서 조언·정리·우선순위 결정을 도와줘.",
+      "(전화·결제·삭제·발송·외부 제출은 내 명시적 승인 전 제안만 할 것. 개인정보를 묻거나 추정하지 말 것.)",
+      "",
+      "[여기에 비공개 '피클 현재 → 🛟 인수인계 → 일반 AI용' 본문이나 Drive 04_현재_상태_스냅샷 내용을 붙여넣으세요]"
+    ].join("\n");
+    const HANDOFF_KINDS = {
+      agent: { text: HANDOFF_TEXT, toast: "에이전트용 복사됨! 뮤즈·제미전트에 붙여넣으세요", label: "에이전트용" },
+      general: { text: GENERAL_HANDOFF_TEXT, toast: "일반 AI용 틀 복사됨! 본문은 피클 현재에서 붙여넣으세요", label: "일반 AI용" }
+    };
+    const HANDOFF_HINT_DEFAULT = "자동 복사가 막히면 아래 글을 길게 눌러 전체 선택 후 복사할 수 있어요.";
+    let handoffPreviewKind = "general";
+
+    function setHandoffPreview(kind) {
+      const k = HANDOFF_KINDS[kind] ? kind : "general";
+      handoffPreviewKind = k;
+      const ta = $("handoffPreview");
+      if (ta) ta.value = HANDOFF_KINDS[k].text;
+      $("handoffSegAgent").setAttribute("aria-pressed", k === "agent" ? "true" : "false");
+      $("handoffSegGeneral").setAttribute("aria-pressed", k === "general" ? "true" : "false");
+      const hint = $("handoffHint");
+      if (hint) { hint.classList.remove("warn"); hint.textContent = HANDOFF_HINT_DEFAULT; }
+    }
+
+    function openHandoffSheet() {
+      const d = $("handoffSheet");
+      if (!d) return;
+      setHandoffPreview(handoffPreviewKind);
+      if (!d.open) d.showModal();
+    }
+
+    async function copyHandoff(kind) {
+      const info = HANDOFF_KINDS[kind];
+      if (!info) return;
+      setHandoffPreview(kind);
+      const ok = await copyText(info.text);
+      const d = $("handoffSheet");
+      if (ok) {
+        if (d && d.open) d.close();
+        showToast(info.toast);
+        return;
+      }
+      /* 클립보드 API·execCommand 둘 다 막히면 시트의 읽기 전용 미리보기에서 직접 복사 */
+      const ta = $("handoffPreview");
+      const hint = $("handoffHint");
+      if (hint) { hint.classList.add("warn"); hint.textContent = "⚠️ 자동 복사가 막혔어요. 아래 글을 길게 눌러 전체 선택 후 복사해 주세요."; }
+      try { ta.focus(); ta.select(); } catch {}
+    }
+
+    $("handoffBtn").addEventListener("click", openHandoffSheet);
+    $("handoffAgentCopy").addEventListener("click", () => copyHandoff("agent"));
+    $("handoffGeneralCopy").addEventListener("click", () => copyHandoff("general"));
+    $("handoffSegAgent").addEventListener("click", () => setHandoffPreview("agent"));
+    $("handoffSegGeneral").addEventListener("click", () => setHandoffPreview("general"));
+    $("handoffSheetClose").addEventListener("click", () => $("handoffSheet").close());
+    $("handoffSheet").addEventListener("click", (e) => {
+      const d = $("handoffSheet");
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
     });
 
     function hardRefresh() {
