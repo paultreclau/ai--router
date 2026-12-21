@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=10" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=11" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -656,7 +656,7 @@
       </section>
 
       <div class="sec">
-        <b id="toolCountLabel">보유 AI 17</b>
+        <b id="toolCountLabel">보유 AI 18</b>
         <div class="sec-tools">
           <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
@@ -717,7 +717,7 @@
         <p class="hint" id="toolManagerHint" style="margin:7px 2px 0;">👁️/🙈는 목록에서만 숨겨요 · 숨긴 AI도 추천&복사·그대로 토스·대안 후보에는 그대로 나와요.</p>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:2px;">
           <button type="button" id="refetchToolsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">🔄 추가 AI 연결 다시 찾기</button>
-          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 17종 복원</button>
+          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 18종 복원</button>
         </div>
       </div>
     </details>
@@ -826,7 +826,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ═══════════════ 기본 보유 AI 17종 ═══════════════ */
+    /* ═══════════════ 기본 보유 AI 18종 ═══════════════ */
     const BASE_TOOLS = {
       gemini: { label: "제미나이", name: "제미나이 플러스 (Gemini Plus)", url: "https://gemini.google.com/app", appUrl: "googlegemini://", role: "긴 문서·이미지", quota: "플러스 유료 (여유)" },
       pickle: { label: "피클", name: "피클 (Pickle)", url: "pickle://", appUrl: "pickle://", role: "계정·실행·비서", quota: "일일 한도 절약 권장" },
@@ -843,8 +843,9 @@
       gemini_free_agent: { label: "제미전트", name: "제미전트 (Gemini Agent · 메인 계정)", appUrl: "x-safari-https://gemini.google.com/u/1/agent", url: "https://gemini.google.com/u/1/agent", role: "메인 계정 에이전트", quota: "메인 계정 (Plus)" },
       shallot: { label: "Shallot", name: "Shallot", url: "https://shallot.chat/", role: "보조·경량 메모", quota: "무료/보조" },
       muse: { label: "Muse", name: "Muse (Meta)", url: "https://muse.ai/", appUrl: "hatch://", role: "개인 에이전트", quota: "대용량/프로모션" },
-      adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", appUrl: "skt.adot://", role: "대신 전화·증명서·KTX", quota: "무료 (모두의 AI)" },
-      eeumcube: { label: "이음큐브", name: "이음큐브 (KT 모두의 AI)", url: "https://eeumcube.daum.net/", appUrl: "https://eeumcube.onelink.me/dhE5/open", role: "정부혜택·부동산·국내 실시간", quota: "무료 (모두의 AI)" }
+      adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", appUrl: "skt.adot://", role: "전화·증명서·KTX·취업", quota: "무료 (모두의 AI)" },
+      eeumcube: { label: "이음큐브", name: "이음큐브 (KT 모두의 AI)", url: "https://eeumcube.daum.net/", appUrl: "https://eeumcube.onelink.me/dhE5/open", role: "고지서 판독·혜택·부동산", quota: "무료 (모두의 AI)" },
+      toktokbaksa: { label: "톡톡박사", name: "톡톡박사 (카카오 모두의 AI)", url: "https://ai4all.kakao.com/", role: "선톡 알림·HWP 편집·등본·공유누리", quota: "무료 (모두의 AI)" }
     };
     const BASE_TOOL_IDS = Object.keys(BASE_TOOLS);
 
@@ -886,6 +887,14 @@
         makePrompt: (q) => `작업: ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 입력 전체 맥락을 유지한 채 요청한 변경·분석만 정확히.\n- 부작용·예외 케이스를 먼저 짚고, 검증 가능한 결과물 위주로.`
       },
       {
+        id: "toktokbaksa",
+        strong: /톡톡박사|선톡|한글\s*(?:문서|파일)|hwp\s*(?:문서|파일|편집|수정|고치|고쳐|다듬|다듬어)|공유누리|공공\s*시설\s*예약|국민비서|전자\s*증명서|국민연금\s*(?:조회|임의\s*가입|가입\s*내역)|매일\s*아침\s*(?:날씨|알림)|시니어\s*퀴즈|루닛|삼쩜삼/i,
+        match: /알림|예약|발급|조회|신청|편집|수정|퀴즈|환급|상담|등본/i,
+        reason: "카카오톡에서 선톡 알림·한글(HWP) 문서 편집·전자증명서(국민비서)·공유누리 공공시설 예약·국민연금·KTX·연말정산 환급까지 대화로 처리하는 데는 톡톡박사가 가장 편합니다.",
+        alts: ["pickle", "adotall", "eeumcube"],
+        makePrompt: (q) => `[톡톡박사 요청] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 선톡·예약은 알림 시간·주기와 받을 카카오톡을, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 단계를 먼저 확인.\n- HWP 편집은 첨부 파일에서 바꿀 부분과 원하는 표현을 정리해 요청.`
+      },
+      {
         id: "pickle",
         strong: /피클|자동화|캘린더|일정\s*(?:등록|추가|잡아|확인|조회|변경|취소|정리)|메일\s*(?:확인|조회|읽|정리|찾|보내|발송|답장|검색)|메일함|받은\s*메일|로그인|미니앱|출석\s*체크|알림\s*(?:설정|등록|꺼|켜)|예약\s*(?:해|해줘|잡아|변경|취소|확인|조회|감시)|결제|송금|민원|깃허브|배포|웹앱\s*(?:만들|배포|수정|고쳐)|계정\s*연동|발급\s*신청/i,
         match: /연결|저장|등록|추가해줘|예약|결제|송금|확인해줘|보내줘|해줘/i,
@@ -895,19 +904,19 @@
       },
       {
         id: "adotall",
-        strong: /에이닷|adot|대신\s*걸|대신\s*전화|증명서|등본|초본|KTX|기차\s*예매|승차권/i,
-        match: /전화|발급|예매|통화|녹음|공공\s*서류|확인|신청/i,
-        reason: "전화 대신 걸기·공공 증명서 79종 발급·KTX 예매처럼 실제로 처리해야 하는 일은 승인 후 실행하는 에이닷올이 가장 맞습니다.",
+        strong: /에이닷|adot|대신\s*걸|대신\s*전화|증명서|등본|초본|KTX|기차\s*예매|승차권|라이너|자소서|자기\s*소개서|면접\s*(?:질문|예상|준비)|채용\s*공고|취업\s*(?:지원|준비)|통화\s*녹음|1532\s*-?\s*1000/i,
+        match: /전화|발급|예매|통화|녹음|공공\s*서류|확인|신청|첨삭|이력서|요약/i,
+        reason: "전화 대신 걸기(SKT 본인인증 고객 한정·알뜰폰 제외)·공공 증명서 79종 발급(PASS 인증)·KTX 예매·라이너 취업 지원(공고 탐색·자소서 첨삭·면접 질문)·통화녹음·노트 요약·1532-1000 전화·문자(검색·혜택 질문 전용)처럼 실제 처리가 필요한 일은 승인 후 실행하는 에이닷올이 가장 맞습니다.",
         alts: ["pickle", "clovanote", "perplexity"],
-        makePrompt: (q) => `[에이닷올 실행] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 전화·발급·예매 전에 대상(기관·연락처·날짜·시간)과 요청 내용을 확인받고 진행.\n- PASS 본인인증은 내가 직접 하니 필요한 단계만 미리 알려줘.`
+        makePrompt: (q) => `[에이닷올 실행] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 전화·발급·예매·서류 첨삭 전에 대상(기관·연락처·날짜·시간)과 요청 내용을 확인받고 진행.\n- 전화 대신 걸기는 SKT 고객 한정(알뜰폰 제외)임을 먼저 확인하고, PASS 본인인증은 내가 직접 하니 필요한 단계만 미리 알려줘.\n- 증명서 발급·KTX 예매·라이너 취업 지원은 앱·웹 중 어디서 하는지도 한 줄로 알려줘.`
       },
       {
         id: "eeumcube",
-        strong: /이음\s*큐브|eeumcube|정부\s*혜택|공공\s*혜택|혜택\s*알리미|국민비서|지원금|보조금|수당|청약|부동산|전세|월세|실거래가/i,
-        match: /혜택|신청|조회|자격|조건|찾|알려|얼마/i,
-        reason: "정부·지자체 혜택 조회와 신청, 부동산·청약 시세와 국내 실시간 정보를 한 번에 챙기는 데는 이음큐브가 가장 실용적입니다.",
+        strong: /이음\s*큐브|eeumcube|정부\s*혜택|공공\s*혜택|혜택\s*알리미|지원금|보조금|수당|청약|부동산|전세|월세|실거래가|고지서|안내장|공고문|납부\s*기한|주소\s*일괄\s*변경|국내\s*실시간\s*(?:검색|정보)/i,
+        match: /혜택|신청|조회|자격|조건|찾|알려|얼마|판독|금액|납부|요약|분석|검색|변경/i,
+        reason: "혜택알리미(정부·지자체 혜택 조회·알림·신청), 고지서·안내장 사진 판독(금액·납부기한), 공고문 자격 분석(이미지·PDF 최대 5장), 주소 일괄 변경, 부동산·청약 시세, 국내 실시간 검색을 한 번에 챙기는 데는 이음큐브가 가장 실용적입니다.",
         alts: ["perplexity", "gemini", "chatgpt"],
-        makePrompt: (q) => `[혜택·시세 조회] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 내 조건에 실제 해당하는 것만 [이름 | 조건 | 금액·시세 | 신청처] 표로.\n- 신청 기한·필요 서류를 한 줄로, 안 되는 항목은 이유와 함께.`
+        makePrompt: (q) => `[이음큐브 조회·판독] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 내 조건에 실제 해당하는 것만 [이름 | 조건 | 금액·시세·납부기한 | 신청처] 표로.\n- 고지서·안내장은 금액·납부기한을 먼저 뽑고, 공고문은 자격 조건(이미지·PDF 최대 5장)과 신청 기한·필요 서류를 한 줄로. 안 되는 항목은 이유와 함께.`
       },
       {
         id: "perplexity",
@@ -1223,7 +1232,8 @@
       shallot: { src: "https://shallot.chat/apple-icon.png", emoji: "🧅" },
       muse: { domain: "muse.ai", emoji: "🪷" },
       adotall: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/4e/75/334e751e-025b-3ebb-be33-c55ed943d84d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "📞" },
-      eeumcube: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4d/a4/c1/4da4c125-fa3b-e208-f146-c3fb83e5779e/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🧊" }
+      eeumcube: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4d/a4/c1/4da4c125-fa3b-e208-f146-c3fb83e5779e/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🧊" },
+      toktokbaksa: { src: "https://t1.kakaocdn.net/aoa/prod/web/latest/apple-touch-icon.png", emoji: "💬" }
     };
 
     function getToolLogoHtml(id) {
@@ -1287,7 +1297,7 @@
               <span class="nm">${escapeHtml(t.label)}</span>
             </button>`;
           }).join("")
-        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 17종 복원을 누르세요</div>`;
+        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 18종 복원을 누르세요</div>`;
       const lbl = $("toolCountLabel");
       if (lbl) lbl.textContent = `보유 AI ${ids.length}`;
     }
@@ -1313,7 +1323,7 @@
       if (!box) return;
       const ids = toolOrder.filter((id) => TOOLS[id]);
       if (!ids.length) {
-        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 17종 복원으로 되살릴 수 있어요</div>`;
+        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 18종 복원으로 되살릴 수 있어요</div>`;
         return;
       }
       box.innerHTML = ids.map((id, i) => {
@@ -1395,7 +1405,7 @@
       rebuildTools();
       persistToolState();
       refreshToolViews();
-      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 17종 복원으로 되살릴 수 있어요"}`);
+      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 18종 복원으로 되살릴 수 있어요"}`);
     }
 
     function restoreDefaultTools() {
@@ -1747,7 +1757,7 @@
     }
 
     /* ═══════════════ 규칙 추천 ═══════════════ */
-    /* 직접 추가한 AI도 기본 17종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
+    /* 직접 추가한 AI도 기본 18종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
        목록에서 숨긴 AI도 추천 후보에는 그대로 들어간다. */
     function customRules() {
       return customTools
@@ -1833,11 +1843,14 @@
     }
 
     function buildSmartPrompt(q) {
-      if (/증명서|등본|초본|대신\s*걸|대신\s*전화|KTX|기차\s*예매|승차권/.test(q)) {
-        return `${q}\n\n에이닷올에 붙여넣기: 처리할 대상(기관·연락처·날짜·시간)과 요청 내용을 확인하고, PASS 본인인증이 필요한 단계와 승인 절차를 먼저 알려줘. 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
+      if (/톡톡박사|선톡|한글\s*(?:문서|파일)|hwp|공유누리|공공\s*시설\s*예약|국민비서|전자\s*증명서|국민연금|매일\s*아침|시니어\s*퀴즈|루닛|삼쩜삼/i.test(q)) {
+        return `${q}\n\n톡톡박사에 붙여넣기: 선톡·예약은 원하는 시간·주기와 받을 카카오톡을, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 단계를 먼저 확인해줘. HWP 문서는 바꿀 부분과 원하는 표현을 정리해 요청하고, 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
       }
-      if (/정부\s*혜택|공공\s*혜택|지원금|보조금|수당|청약|부동산|전세|월세|실거래가/.test(q)) {
-        return `${q}\n\n이음큐브에 붙여넣기: 내 조건에서 실제로 해당되는 것만 골라 [이름 | 대상·조건 | 금액·시세 | 신청·확인처] 표로 정리하고, 신청 기한과 필요한 서류를 마지막에 한 줄로 알려줘. 안 되는 항목은 이유도 붙여줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
+      if (/에이닷|adot|대신\s*걸|대신\s*전화|증명서|등본|초본|KTX|기차\s*예매|승차권|라이너|자소서|자기\s*소개서|면접|채용\s*공고|취업\s*(?:지원|준비)|통화\s*녹음|1532\s*-?\s*1000/i.test(q)) {
+        return `${q}\n\n에이닷올에 붙여넣기: 처리할 대상(기관·연락처·날짜·시간)과 요청 내용을 확인하고, PASS 본인인증이 필요한 단계와 승인 절차를 먼저 알려줘. 전화 대신 걸기는 SKT 고객 한정(알뜰폰 제외)임을 확인하고, 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
+      }
+      if (/이음\s*큐브|eeumcube|정부\s*혜택|공공\s*혜택|혜택\s*알리미|지원금|보조금|수당|청약|부동산|전세|월세|실거래가|고지서|안내장|공고문|납부\s*기한|주소\s*일괄\s*변경|국내\s*실시간/i.test(q)) {
+        return `${q}\n\n이음큐브에 붙여넣기: 내 조건에서 실제로 해당되는 것만 골라 [이름 | 대상·조건 | 금액·시세·납부기한 | 신청·확인처] 표로 정리하고, 고지서·안내장은 금액과 납부기한을 먼저 뽑아줘. 공고문은 자격 조건(이미지·PDF 최대 5장)과 신청 기한·필요 서류를 마지막에 한 줄로 알려줘. 안 되는 항목은 이유도 붙여줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
       }
       if (/날씨|기온|비\s*오|눈\s*오|미세먼지|우산|옷차림/.test(q)) {
         return `${q}\n\n시간대별 기온·강수 확률·체감온도와 오늘 외출 시 우산이나 옷차림 팁까지 한눈에 알려줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
@@ -1860,7 +1873,7 @@
       return `${q}\n\n상황에 바로 적용할 수 있도록 핵심 기준과 구체적인 예시, 주의할 점 1가지를 포함해 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
     }
 
-    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 17종) */
+    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 18종) */
     const TOOL_PROMPT_LINES = {
       pickle: "실제 로그인·예약·결제·민원·캘린더·메일 확인/발송·웹앱 배포처럼 계정으로 직접 실행하거나 기록을 바꿀 때만 선택. (실행 전용이 아니면 절대 pickle을 고르지 말 것!)",
       clovanote: "회의·통화·강의 녹음 파일 음성 변환(STT) 및 회의록 요약.",
@@ -1877,8 +1890,9 @@
       chatgpt: "당근 판매글·문의 메일·자연스러운 한국어 문구·브레인스토밍 1순위. 짧은 번역·간단한 질문.",
       shallot: "가벼운 보조 메모·분류·간편 작업.",
       muse: "개인 AI 에이전트(긴 웹 리서치·자율 작업 분산).",
-      adotall: "에이닷올(SKT 모두의 AI). 전화 대신 걸기·공공 증명서 79종 발급·KTX 예매·통화녹음·노트 요약처럼 실제 처리가 필요한 일(무료, 승인·PASS 본인인증 필요).",
-      eeumcube: "이음큐브(KT 모두의 AI). 정부·지자체 혜택(혜택알리미·국민비서) 조회와 신청, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보."
+      adotall: "에이닷올(SKT 모두의 AI). 공공 증명서 79종 발급(PASS 인증)·KTX 예매·라이너(Liner) 취업 지원(채용공고 탐색·자소서 첨삭·면접 질문, PC 웹)·통화녹음·노트 요약·1532-1000 전화·문자(검색·혜택 질문 전용)처럼 실제 처리가 필요한 일. 전화 대신 걸기는 SKT 본인인증 고객 한정·알뜰폰 제외(무료, 승인 필요).",
+      eeumcube: "이음큐브(KT 모두의 AI). 고지서·안내장 사진 판독(금액·납부기한), 공고문 자격 분석(이미지·PDF 최대 5장), 혜택알리미(정부·지자체 혜택 조회·알림·신청), 주소 일괄 변경, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보.",
+      toktokbaksa: "톡톡박사(카카오 모두의 AI). 선톡 알림·예약(매일 아침 날씨·일정), 한글(HWP) 문서 편집, 전자증명서 발급(국민비서)·공유누리 공공시설 예약, 국민연금 조회·임의가입, KTX 예매, 루닛 건강 상담·삼쩜삼 연말정산 환급·시니어 퀴즈(카카오톡·PC 웹, 무료)."
     };
 
     /* 보유한 AI 전체(감춘 것 포함)를 추천 기준 줄로 만든다 (빼기만 자동 반영). */
@@ -1938,8 +1952,9 @@
    - notebooklm 선택 시: 반드시 업로드된 소스 안에서만 근거를 인용하고 없으면 없다고 명시하도록 지시하라.
    - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
    - gemini_free_agent(제미전트) 선택 시: 에이전트가 스스로 조사·예약 작업을 진행하도록 목표·기간·완료 기준을 적고, 발송·결제·수정 전 확인 단계를 포함하라.
-   - adotall 선택 시: 전화·발급·예매 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제를 명시하라.
-   - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 신청 기한·필요 서류·출처를 포함하도록 지시하라.
+   - adotall 선택 시: 전화·발급·예매·취업 서류 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제와 전화 대신 걸기는 SKT 고객 한정(알뜰폰 제외)임을 명시하라.
+   - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 고지서·안내장은 금액·납부기한을 먼저 뽑고 공고문 자격 분석(이미지·PDF 최대 5장)은 신청 기한·필요 서류·출처를 포함하도록 지시하라.
+   - toktokbaksa 선택 시: 선톡·예약은 시간·주기와 받을 카카오톡을 확인하고, HWP 편집은 바꿀 부분·원하는 표현을 적게 하며, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 절차를 포함하도록 지시하라.
    - genspark/aistudio 선택 시: 서론 생략, 결론부터 두괄식으로, 바로 활용 가능한 출력 형식을 구체적으로 지정하라.
    - 커스텀 AI 선택 시: 그 AI의 역할·추천 키워드·프롬프트 기준에 맞춰 작성하라.
 
