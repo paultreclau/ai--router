@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=14" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=15" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -2500,6 +2500,17 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       return s;
     }
 
+    /* 실제 사용하는 모델 이름으로 배지를 만든다 (기본 3.5-flash-lite → "Gemini 3.5", 그 외는 모델명 그대로) */
+    function geminiModelLabel(m) {
+      const s = String(m || "").trim().replace(/^models\//i, "");
+      if (!s) return "Gemini";
+      if (/^gemini-3\.5/i.test(s)) return "Gemini 3.5";
+      if (/^gemini-3\.8/i.test(s)) return "Gemini 3.8";
+      const rest = s.replace(/^gemini[- ]?/i, "").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+      if (!rest) return "Gemini";
+      return "Gemini " + rest.replace(/\b([a-z])/g, (c) => c.toUpperCase());
+    }
+
     function getApiCandidates() {
       const saved = getSavedSettings();
       const out = [];
@@ -2508,10 +2519,11 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       const models = [];
       if (saved.autoApi) {
         const base = normalizeGeminiModel(saved.models.gemini);
-        models.push({ model: base, label: "Gemini 3.5" });
-        if (base !== "gemini-3.8-flash") models.push({ model: "gemini-3.8-flash", label: "Gemini 3.8" });
+        models.push({ model: base, label: geminiModelLabel(base) });
+        if (base !== "gemini-3.8-flash") models.push({ model: "gemini-3.8-flash", label: geminiModelLabel("gemini-3.8-flash") });
       } else {
-        models.push({ model: normalizeGeminiModel(saved.models.gemini), label: "Gemini" });
+        const only = normalizeGeminiModel(saved.models.gemini);
+        models.push({ model: only, label: geminiModelLabel(only) });
       }
       if (mainKey) models.forEach((m) => out.push({ prov: "gemini", key: mainKey, model: m.model, label: m.label }));
       if (backupKey) models.forEach((m) => out.push({ prov: "gemini", key: backupKey, model: m.model, label: `${m.label} · 백업 키` }));
