@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=11" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=12" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -577,6 +577,7 @@
       -webkit-user-select: text; user-select: text; white-space: pre-wrap;
     }
     #handoffPreview:focus { border-color: var(--accent); }
+    .hs-note { margin: 8px 2px 0; font-size: 11px; font-weight: 600; color: var(--text-3); line-height: 1.4; }
     .hs-hint { margin: 7px 2px 0; font-size: 11px; font-weight: 600; color: var(--text-3); line-height: 1.4; }
     .hs-hint.warn { color: var(--danger); font-weight: 700; }
     @media (prefers-reduced-motion: reduce) {
@@ -796,26 +797,27 @@
     <div class="hs-head">
       <div>
         <h3 id="handoffSheetTitle">🛟 인수인계</h3>
-        <p class="hs-sub">붙여넣을 곳에 맞게 골라 복사하세요</p>
+        <p class="hs-sub">누구한테 넘기느냐에 따라 버튼 하나만 누르세요</p>
       </div>
       <button type="button" class="hs-close" id="handoffSheetClose" aria-label="인수인계 시트 닫기">✕</button>
     </div>
     <div class="hs-actions">
       <button type="button" class="hs-btn primary" id="handoffAgentCopy">
-        <span class="hs-btn-main">에이전트용 복사</span>
-        <span class="hs-btn-sub">뮤즈·제미전트 · Drive 문서 3개 연동</span>
+        <span class="hs-btn-main">에이전트용 복사 (바로 사용)</span>
+        <span class="hs-btn-sub">뮤즈·제미전트 · 복사해서 그대로 붙여넣기 (Drive 연동)</span>
       </button>
       <button type="button" class="hs-btn" id="handoffGeneralCopy">
-        <span class="hs-btn-main">일반 AI용 복사</span>
-        <span class="hs-btn-sub">ChatGPT·Claude 등 · 범용 프롬프트 틀 (본문은 피클 현재에서 복사)</span>
+        <span class="hs-btn-main">일반 AI용 빈 틀 복사</span>
+        <span class="hs-btn-sub">ChatGPT·Claude · 공개 앱이라 본문 없음 (피클 현재에서 복사 권장)</span>
       </button>
     </div>
+    <p class="hs-note" id="handoffNote">공개 앱이라 개인 본문은 들어 있지 않아요 · 키링 등 별도 관리 AI는 이 버튼 대신 필요한 최소 정보만 따로 전달하세요.</p>
     <div class="hs-preview">
       <div class="hs-preview-head">
         <span class="hs-preview-label">미리보기</span>
         <div class="hs-seg" role="group" aria-label="미리보기 종류">
-          <button type="button" id="handoffSegAgent" aria-pressed="false">에이전트용</button>
-          <button type="button" id="handoffSegGeneral" aria-pressed="true">일반 AI용</button>
+          <button type="button" id="handoffSegAgent" aria-pressed="true">에이전트용</button>
+          <button type="button" id="handoffSegGeneral" aria-pressed="false">일반 AI용</button>
         </div>
       </div>
       <textarea id="handoffPreview" rows="7" readonly spellcheck="false" aria-label="복사할 문구 미리보기"></textarea>
@@ -2167,17 +2169,17 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       "아래는 나의 현재 마감·할 일·예약 요약이야. 처음부터 다시 설명하지 않고 바로 이어서 조언·정리·우선순위 결정을 도와줘.",
       "(전화·결제·삭제·발송·외부 제출은 내 명시적 승인 전 제안만 할 것. 개인정보를 묻거나 추정하지 말 것.)",
       "",
-      "[여기에 비공개 '피클 현재 → 🛟 인수인계 → 일반 AI용' 본문이나 Drive 04_현재_상태_스냅샷 내용을 붙여넣으세요]"
+      "[여기에 비공개 '🧭 피클 현재 → 🛟 인수인계 → 일반 AI용'에서 복사한 본문이나 Drive 04_현재_상태_스냅샷 내용을 붙여넣으세요]"
     ].join("\n");
     const HANDOFF_KINDS = {
-      agent: { text: HANDOFF_TEXT, toast: "에이전트용 복사됨! 뮤즈·제미전트에 붙여넣으세요", label: "에이전트용" },
-      general: { text: GENERAL_HANDOFF_TEXT, toast: "일반 AI용 틀 복사됨! 본문은 피클 현재에서 붙여넣으세요", label: "일반 AI용" }
+      agent: { text: HANDOFF_TEXT, toast: "복사됨! 뮤즈·제미전트에 그대로 붙여넣으세요", label: "에이전트용" },
+      general: { text: GENERAL_HANDOFF_TEXT, toast: "빈 틀 복사됨! 본문은 '피클 현재'에서 복사해 넣으세요", label: "일반 AI용" }
     };
     const HANDOFF_HINT_DEFAULT = "자동 복사가 막히면 아래 글을 길게 눌러 전체 선택 후 복사할 수 있어요.";
-    let handoffPreviewKind = "general";
+    let handoffPreviewKind = "agent";
 
     function setHandoffPreview(kind) {
-      const k = HANDOFF_KINDS[kind] ? kind : "general";
+      const k = HANDOFF_KINDS[kind] ? kind : "agent";
       handoffPreviewKind = k;
       const ta = $("handoffPreview");
       if (ta) ta.value = HANDOFF_KINDS[k].text;
