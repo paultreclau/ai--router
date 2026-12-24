@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=13" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=14" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -639,7 +639,7 @@
       </section>
 
       <div class="sec">
-        <b id="toolCountLabel">보유 AI 18</b>
+        <b id="toolCountLabel">보유 AI 19</b>
         <div class="sec-tools">
           <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
@@ -700,7 +700,7 @@
         <p class="hint" id="toolManagerHint" style="margin:7px 2px 0;">👁️/🙈는 목록에서만 숨겨요 · 숨긴 AI도 추천&복사·그대로 토스·대안 후보에는 그대로 나와요.</p>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:2px;">
           <button type="button" id="refetchToolsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">🔄 추가 AI 연결 다시 찾기</button>
-          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 18종 복원</button>
+          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 19종 복원</button>
         </div>
       </div>
     </details>
@@ -802,7 +802,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ═══════════════ 기본 보유 AI 18종 ═══════════════ */
+    /* ═══════════════ 기본 보유 AI 19종 ═══════════════ */
     const BASE_TOOLS = {
       gemini: { label: "제미나이", name: "제미나이 플러스 (Gemini Plus)", url: "https://gemini.google.com/app", appUrl: "googlegemini://", role: "긴 문서·이미지", quota: "플러스 유료 (여유)" },
       pickle: { label: "피클", name: "피클 (Pickle)", url: "pickle://", appUrl: "pickle://", role: "계정·실행·비서", quota: "일일 한도 절약 권장" },
@@ -821,7 +821,8 @@
       muse: { label: "Muse", name: "Muse (Meta)", url: "https://muse.ai/", appUrl: "hatch://", role: "개인 에이전트", quota: "대용량/프로모션" },
       adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", appUrl: "skt.adot://", role: "전화·증명서·KTX·취업", quota: "무료 (모두의 AI)" },
       eeumcube: { label: "이음큐브", name: "이음큐브 (KT 모두의 AI)", url: "https://eeumcube.daum.net/", appUrl: "https://eeumcube.onelink.me/dhE5/open", role: "고지서 판독·혜택·부동산", quota: "무료 (모두의 AI)" },
-      toktokbaksa: { label: "톡톡박사", name: "톡톡박사 (카카오 모두의 AI)", url: "https://ai4all.kakao.com/", role: "선톡 알림·HWP 편집·등본·공유누리", quota: "무료 (모두의 AI)" }
+      toktokbaksa: { label: "톡톡박사", name: "톡톡박사 (카카오 모두의 AI)", url: "https://ai4all.kakao.com/", role: "선톡 알림·HWP 편집·등본·공유누리", quota: "무료 (모두의 AI)" },
+      vooy: { label: "부이", name: "부이 (vooy)", url: "https://app.vooy.com/", role: "일정·약속·탐색·반복 브리핑", quota: "무료 (기본 모델)" }
     };
     const BASE_TOOL_IDS = Object.keys(BASE_TOOLS);
 
@@ -869,6 +870,15 @@
         reason: "카카오톡에서 선톡 알림·한글(HWP) 문서 편집·전자증명서(국민비서)·공유누리 공공시설 예약·국민연금·KTX·연말정산 환급까지 대화로 처리하는 데는 톡톡박사가 가장 편합니다.",
         alts: ["pickle", "adotall", "eeumcube"],
         makePrompt: (q) => `[톡톡박사 요청] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).\n- 선톡·예약은 알림 시간·주기와 받을 카카오톡을, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 단계를 먼저 확인.\n- HWP 편집은 첨부 파일에서 바꿀 부분과 원하는 표현을 정리해 요청.`
+      },
+      {
+        id: "vooy",
+        strong: /부이|\bvooy\b|레시피\s*스튜디오|recipe\s*studio|그룹\s*약속|약속\s*(?:조율|잡아|잡|맞추|정하)|일정\s*(?:조회|확인|알려|브리핑)|캘린더\s*(?:조회|확인|보여)|(?:오늘|내일|이번\s*주|다음\s*주|주말)\s*일정/i,
+        match: /일정|약속|캘린더|주소록|연락처|모임|식당|맛집|카페|장보기|동선|브리핑/i,
+        anti: /등록|추가|변경|취소|삭제|결제|송금|메일|발송|예약|발급|신청|민원|웹앱|배포|hwp|한글\s*문서|공유\s*허브|드라이브|문구|답장|초안|판매글|번역|여행|숙소|항공|카톡\s*(?:문구|답장|초안)/i,
+        reason: "구글 캘린더·주소록이 연결된 부이(vooy)는 일정 조회·약속 조율과 가벼운 식당·장소 탐색, 반복 브리핑에 맡기기 좋습니다. (실제 등록·결제·메일 발송은 피클)",
+        alts: ["pickle", "gemini_free", "chatgpt"],
+        makePrompt: (q) => `[부이 요청] ${q}\n\n- 지금 연결된 구글 캘린더와 주소록 범위에서 일정을 조회하고, 약속 시간·장소 후보를 정리해줘.\n- 음식 취향·알레르기·예산 같은 내 조건이 있으면 반영하고, 가까운 곳 위주로 간단히 추천해줘.\n- Drive·메일·결제·예약 확정·외부 연락은 실행 전에 먼저 물어봐줘.\n- 자연스러운 말투로 짧게, 다음에 할 일 1~2개만 알려줘.`
       },
       {
         id: "pickle",
@@ -1209,7 +1219,8 @@
       muse: { domain: "muse.ai", emoji: "🪷" },
       adotall: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/4e/75/334e751e-025b-3ebb-be33-c55ed943d84d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "📞" },
       eeumcube: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4d/a4/c1/4da4c125-fa3b-e208-f146-c3fb83e5779e/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🧊" },
-      toktokbaksa: { src: "https://t1.kakaocdn.net/aoa/prod/web/latest/apple-touch-icon.png", emoji: "💬" }
+      toktokbaksa: { src: "https://t1.kakaocdn.net/aoa/prod/web/latest/apple-touch-icon.png", emoji: "💬" },
+      vooy: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/62/1c/7e/621c7efc-331d-1eb9-0b9a-d2ae8b408e53/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🌟" }
     };
 
     function getToolLogoHtml(id) {
@@ -1273,7 +1284,7 @@
               <span class="nm">${escapeHtml(t.label)}</span>
             </button>`;
           }).join("")
-        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 18종 복원을 누르세요</div>`;
+        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 19종 복원을 누르세요</div>`;
       const lbl = $("toolCountLabel");
       if (lbl) lbl.textContent = `보유 AI ${ids.length}`;
     }
@@ -1299,7 +1310,7 @@
       if (!box) return;
       const ids = toolOrder.filter((id) => TOOLS[id]);
       if (!ids.length) {
-        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 18종 복원으로 되살릴 수 있어요</div>`;
+        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 19종 복원으로 되살릴 수 있어요</div>`;
         return;
       }
       box.innerHTML = ids.map((id, i) => {
@@ -1381,7 +1392,7 @@
       rebuildTools();
       persistToolState();
       refreshToolViews();
-      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 18종 복원으로 되살릴 수 있어요"}`);
+      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 19종 복원으로 되살릴 수 있어요"}`);
     }
 
     function restoreDefaultTools() {
@@ -1733,7 +1744,7 @@
     }
 
     /* ═══════════════ 규칙 추천 ═══════════════ */
-    /* 직접 추가한 AI도 기본 18종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
+    /* 직접 추가한 AI도 기본 19종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
        목록에서 숨긴 AI도 추천 후보에는 그대로 들어간다. */
     function customRules() {
       return customTools
@@ -1819,6 +1830,9 @@
     }
 
     function buildSmartPrompt(q) {
+      if (/부이|\bvooy\b|레시피\s*스튜디오|recipe\s*studio|그룹\s*약속/i.test(q)) {
+        return `${q}\n\n부이(vooy)에 붙여넣기: 지금 연결된 구글 캘린더와 주소록 범위에서 일정 조회·약속 조율·가벼운 식당·장소 탐색을 맡기고, 음식 취향·알레르기·예산 같은 내 조건을 반영해줘. Drive·메일·결제·예약 확정·외부 연락은 실행 전에 먼저 물어봐줘. 자연스러운 말투로 짧게, 다음에 할 일 1~2개만 알려줘.`;
+      }
       if (/톡톡박사|선톡|한글\s*(?:문서|파일)|hwp|공유누리|공공\s*시설\s*예약|국민비서|전자\s*증명서|국민연금|매일\s*아침|시니어\s*퀴즈|루닛|삼쩜삼/i.test(q)) {
         return `${q}\n\n톡톡박사에 붙여넣기: 선톡·예약은 원하는 시간·주기와 받을 카카오톡을, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 단계를 먼저 확인해줘. HWP 문서는 바꿀 부분과 원하는 표현을 정리해 요청하고, 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
       }
@@ -1849,7 +1863,7 @@
       return `${q}\n\n상황에 바로 적용할 수 있도록 핵심 기준과 구체적인 예시, 주의할 점 1가지를 포함해 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
     }
 
-    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 18종) */
+    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 19종) */
     const TOOL_PROMPT_LINES = {
       pickle: "실제 로그인·예약·결제·민원·캘린더·메일 확인/발송·웹앱 배포처럼 계정으로 직접 실행하거나 기록을 바꿀 때만 선택. (실행 전용이 아니면 절대 pickle을 고르지 말 것!)",
       clovanote: "회의·통화·강의 녹음 파일 음성 변환(STT) 및 회의록 요약.",
@@ -1868,7 +1882,8 @@
       muse: "개인 AI 에이전트(긴 웹 리서치·자율 작업 분산).",
       adotall: "에이닷올(SKT 모두의 AI). 공공 증명서 79종 발급(PASS 인증)·KTX 예매·라이너(Liner) 취업 지원(채용공고 탐색·자소서 첨삭·면접 질문, PC 웹)·통화녹음·노트 요약·1532-1000 전화·문자(검색·혜택 질문 전용)처럼 실제 처리가 필요한 일. 전화 대신 걸기는 SKT 본인인증 고객 한정·알뜰폰 제외(무료, 승인 필요).",
       eeumcube: "이음큐브(KT 모두의 AI). 고지서·안내장 사진 판독(금액·납부기한), 공고문 자격 분석(이미지·PDF 최대 5장), 혜택알리미(정부·지자체 혜택 조회·알림·신청), 주소 일괄 변경, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보.",
-      toktokbaksa: "톡톡박사(카카오 모두의 AI). 선톡 알림·예약(매일 아침 날씨·일정), 한글(HWP) 문서 편집, 전자증명서 발급(국민비서)·공유누리 공공시설 예약, 국민연금 조회·임의가입, KTX 예매, 루닛 건강 상담·삼쩜삼 연말정산 환급·시니어 퀴즈(카카오톡·PC 웹, 무료)."
+      toktokbaksa: "톡톡박사(카카오 모두의 AI). 선톡 알림·예약(매일 아침 날씨·일정), 한글(HWP) 문서 편집, 전자증명서 발급(국민비서)·공유누리 공공시설 예약, 국민연금 조회·임의가입, KTX 예매, 루닛 건강 상담·삼쩜삼 연말정산 환급·시니어 퀴즈(카카오톡·PC 웹, 무료).",
+      vooy: "부이(vooy) — 구글 캘린더·주소록만 연결된 개인 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑(Recipe Studio)에 적합. Drive·메일 미연결이라 결제·예약 확정·외부 연락은 실행 전 확인 필요."
     };
 
     /* 보유한 AI 전체(감춘 것 포함)를 추천 기준 줄로 만든다 (빼기만 자동 반영). */
@@ -1899,7 +1914,7 @@
       if (!candidates.length) { runRuleEngine(q); return; }
 
       const extraAi = (saved.extraAi || "").trim();
-      const systemPrompt = `너는 AI 업무 분배 및 프롬프트 엔지니어링 전문가다. 사용자의 요청을 분석해 보유 AI(및 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안 2~3종을 고르고, 선택한 AI가 한 번의 응답으로 최상의 결과를 내도록 정교하고 토큰 효율적인 프롬프트를 설계해 JSON만 반환하라. 일반 AI(비에이전트)를 선택했으면 prompt에 대상 AI가 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일) 답하도록 지시하는 한 줄을 반드시 포함하고, 에이전트 4곳(pickle, muse, gemini_free_agent, keyring)을 선택했으면 이 두괄식 지시 한 줄을 넣지 않는다.
+      const systemPrompt = `너는 AI 업무 분배 및 프롬프트 엔지니어링 전문가다. 사용자의 요청을 분석해 보유 AI(및 추가 AI) 중 퍼포먼스·한도 효율·프라이버시가 가장 높은 1순위와 대안 2~3종을 고르고, 선택한 AI가 한 번의 응답으로 최상의 결과를 내도록 정교하고 토큰 효율적인 프롬프트를 설계해 JSON만 반환하라. 일반 AI(비에이전트)를 선택했으면 prompt에 대상 AI가 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일) 답하도록 지시하는 한 줄을 반드시 포함하고, 에이전트 5곳(pickle, muse, gemini_free_agent, keyring, vooy)을 선택했으면 이 두괄식 지시 한 줄을 넣지 않는다.
 
 [5대 공식 AI 강점 추천 기준 — 요청에 가장 정확히 맞는 1순위를 골라라]
 - gemini: PDF·캡처 여러 장·유튜브·긴 자료 분석 등 무거운 작업 1순위 (제미나이 플러스·유료, 긴 문맥·한도 넉넉).
@@ -1908,14 +1923,15 @@
 - perplexity: 출처 링크가 필요한 최신 팩트체크·스펙·정책 비교 조사 1순위.
 - grok: X(트위터) 실시간 반응·트렌드·직설적 비교 의견 1순위.
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포 등 실행 전용. 실행이 아니면 절대 pickle을 고르지 말 것.
+- vooy: 부이(vooy) — 구글 캘린더·주소록만 연결된 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑에 적합. 등록·결제·메일·Drive·예약 확정은 피클 담당.
 - 추가·커스텀 AI(예: 네이버 버드 등)도 역할이 요청에 더 잘 맞으면 기본 AI와 똑같이 공정하게 1순위·대안 후보로 포함하라.
 
 보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종 선택 기준 (가장 정확히 맞는 1순위 선택):\n${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모(적합하면 해당 AI를 추천):\n${extraAi}` : ""}
 
 프롬프트 작성 핵심 규칙 (prompt 필드):
-0. 두괄식 필수(에이전트 4곳 제외): 일반 AI(비에이전트)를 선택했으면 prompt 맨 앞에 선택한 AI가 "결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일)" 답하게 하는 한 줄을 반드시 넣어라. 글·문구 요청이면 "결론부터 두괄식으로, 최종 완성본부터"로 써도 된다. 단, 에이전트 4곳(pickle, muse, gemini_free_agent, keyring)을 선택했으면 두괄식 지시 한 줄을 절대 넣지 말고 각 에이전트의 자연스러운 지시만 적어라.
+0. 두괄식 필수(에이전트 5곳 제외): 일반 AI(비에이전트)를 선택했으면 prompt 맨 앞에 선택한 AI가 "결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일)" 답하게 하는 한 줄을 반드시 넣어라. 글·문구 요청이면 "결론부터 두괄식으로, 최종 완성본부터"로 써도 된다. 단, 에이전트 5곳(pickle, muse, gemini_free_agent, keyring, vooy)을 선택했으면 두괄식 지시 한 줄을 절대 넣지 말고 각 에이전트의 자연스러운 지시만 적어라.
 1. 원문 단순 복사/반복 금지: 사용자 입력을 그대로 되풀이하지 말고, 선택한 AI의 특성에 맞춰 [목표/맥락 → 필수 조건·제약 → 제외할 것 → 출력 형식] 순서로 군더더기 없이 압축해 작성하라. 프롬프트 전체는 6줄 이내로 짧게.
-1-1. 응답 형식은 앱이 프롬프트 끝에 [답변 방식](결론 1~2줄 → 근거 2~3줄 → 선택지 2~3개, 자연스러운 존댓말) 블록을 자동으로 붙인다. 0번 두괄식 한 줄(에이전트 4곳은 이 한 줄이 없으므로 제외) 외에는 분량·형식을 중복 지정하지 말고, 꼭 필요한 조건만 넣어라.\n1-2. 사용자 원문에 링크(URL)·고유명사·숫자가 있으면 철자와 주소를 바꾸지 말고 그대로 보존하라. 원문 인용이 답에 필요하면 필요한 부분을 그대로 옮겨 적어도 된다.\n1-3. 사용자가 웹에서 긁은 긴 본문(200자 이상)이나 링크를 붙여넣었으면 prompt에 그 본문을 다시 옮겨 적지 말고 목표·조건·출력 형식만 6줄 이내로 써라. 앱이 입력 원문 전체를 [질문 / 원문 — 그대로 사용] 섹션으로 프롬프트에 그대로 붙인다.
+1-1. 응답 형식은 앱이 프롬프트 끝에 [답변 방식](결론 1~2줄 → 근거 2~3줄 → 선택지 2~3개, 자연스러운 존댓말) 블록을 자동으로 붙인다. 0번 두괄식 한 줄(에이전트 5곳은 이 한 줄이 없으므로 제외) 외에는 분량·형식을 중복 지정하지 말고, 꼭 필요한 조건만 넣어라.\n1-2. 사용자 원문에 링크(URL)·고유명사·숫자가 있으면 철자와 주소를 바꾸지 말고 그대로 보존하라. 원문 인용이 답에 필요하면 필요한 부분을 그대로 옮겨 적어도 된다.\n1-3. 사용자가 웹에서 긁은 긴 본문(200자 이상)이나 링크를 붙여넣었으면 prompt에 그 본문을 다시 옮겨 적지 말고 목표·조건·출력 형식만 6줄 이내로 써라. 앱이 입력 원문 전체를 [질문 / 원문 — 그대로 사용] 섹션으로 프롬프트에 그대로 붙인다.
 2. 왕복 턴 절감: 모호한 부분은 AI가 되묻지 않도록 합리적 기본 기준(예: 한국 최신 기준, 실결제액 기준 상위 3개, 표 형식)을 넣거나, 꼭 사용자만 아는 값만 [입력: ○○] 형태로 표시하라.
 3. 환각 방지: 검색·팩트·코드·문서 분석 작업에는 "확인되지 않은 내용은 추측하지 말고 확인 불가로 표시" 조건을 포함하라.
 4. AI별 특화 규칙:
@@ -1928,6 +1944,7 @@
    - notebooklm 선택 시: 반드시 업로드된 소스 안에서만 근거를 인용하고 없으면 없다고 명시하도록 지시하라.
    - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
    - gemini_free_agent(제미전트) 선택 시: 에이전트가 스스로 조사·예약 작업을 진행하도록 목표·기간·완료 기준을 적고, 발송·결제·수정 전 확인 단계를 포함하라.
+   - vooy(부이) 선택 시: 두괄식 지시 없이 자연스러운 말투로, 구글 캘린더·주소록만 연결된 범위에서 일정 조회·약속 조율·가벼운 식당·장소 탐색·반복 브리핑을 맡기도록 적고, Drive·메일·결제·예약 확정·외부 연락은 실행 전 확인 단계를 포함하라.
    - adotall 선택 시: 전화·발급·예매·취업 서류 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제와 전화 대신 걸기는 SKT 고객 한정(알뜰폰 제외)임을 명시하라.
    - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 고지서·안내장은 금액·납부기한을 먼저 뽑고 공고문 자격 분석(이미지·PDF 최대 5장)은 신청 기한·필요 서류·출처를 포함하도록 지시하라.
    - toktokbaksa 선택 시: 선톡·예약은 시간·주기와 받을 카카오톡을 확인하고, HWP 편집은 바꿀 부분·원하는 표현을 적게 하며, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 절차를 포함하도록 지시하라.
@@ -1935,7 +1952,7 @@
    - 커스텀 AI 선택 시: 그 AI의 역할·추천 키워드·프롬프트 기준에 맞춰 작성하라.
 
 반드시 아래 JSON 형식으로만 답하라 (마크다운 코드블록 없이 순수 JSON):
-{"primaryId":"위 목록의 id","primaryName":"선택한 AI 이름","alts":["대안id1","대안id2","대안id3"],"reason":"한 줄 이유","prompt":"선택한 AI에 바로 붙여넣을 정교하고 효율적인 최적 프롬프트 (일반 AI는 맨 앞에 결론부터 두괄식으로 지시 한 줄 포함, 에이전트 4곳 pickle·muse·gemini_free_agent·keyring은 두괄식 한 줄 없이)"}`;
+{"primaryId":"위 목록의 id","primaryName":"선택한 AI 이름","alts":["대안id1","대안id2","대안id3"],"reason":"한 줄 이유","prompt":"선택한 AI에 바로 붙여넣을 정교하고 효율적인 최적 프롬프트 (일반 AI는 맨 앞에 결론부터 두괄식으로 지시 한 줄 포함, 에이전트 5곳 pickle·muse·gemini_free_agent·keyring·vooy는 두괄식 한 줄 없이)"}`;
 
       let lastErr = null;
       /* 사진이 함께 왔으면 그 내용을 보고 AI를 고르게 한다. (사진이 없을 땐 기존 동작 그대로) */
@@ -2010,6 +2027,7 @@
 - perplexity: 출처 링크가 필요한 최신 팩트체크·스펙·정책 비교 1순위.
 - grok: X(트위터) 실시간 반응·트렌드·직설적 의견 1순위.
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포처럼 직접 실행할 때만. 실행이 아니면 절대 고르지 말 것.
+- vooy: 부이(vooy) — 구글 캘린더·주소록만 연결된 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑에 적합. 등록·결제·메일·Drive·예약 확정은 피클 담당.
 - 그 밖의 보유 AI·직접 추가 AI도 역할이 더 맞으면 기본 AI와 똑같이 공정하게 1순위·대안에 넣어라.
 
 보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종:
