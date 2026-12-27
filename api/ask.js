@@ -18,6 +18,11 @@
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
 const PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.8-flash";
+const ALLOWED_MODELS = new Set([PRIMARY_MODEL, FALLBACK_MODEL]);
+const ALLOWED_ORIGIN_HOSTS = new Set([
+  "ai-router-ten-gamma.vercel.app",
+  "ai-router-paultreclau.vercel.app"
+]);
 const DEFAULT_TEMPERATURE = 0.3;
 const TIMEOUT_MS = 25000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024; /* 질문 사진(base64)을 실어 보내도 되도록 넉넉히 */
@@ -104,7 +109,7 @@ function safeModel(name) {
 function getModels(requested) {
   const list = [];
   const wanted = safeModel(requested);
-  if (wanted) list.push(wanted);
+  if (wanted && ALLOWED_MODELS.has(wanted)) list.push(wanted);
   [PRIMARY_MODEL, FALLBACK_MODEL].forEach((model) => {
     if (list.indexOf(model) < 0) list.push(model);
   });
@@ -151,15 +156,32 @@ function scrub(text, keys) {
   return out.replace(/AIza[0-9A-Za-z_\-]{10,}/g, "***").slice(0, 300);
 }
 
+function firstHeaderHost(value) {
+  return String(value || "").split(",")[0].trim().toLowerCase();
+}
+
+/* 이 앱의 공식 도메인 2개와, 같은 프로젝트의 Vercel 프리뷰 도메인(ai-router-*.vercel.app)만 허용한다. */
+function isAllowedOriginHost(hostname) {
+  const name = String(hostname || "").toLowerCase();
+  if (!name) return false;
+  if (ALLOWED_ORIGIN_HOSTS.has(name)) return true;
+  return /^ai-router-[a-z0-9-]+\.vercel\.app$/.test(name);
+}
+
 function sameOrigin(req) {
   const origin = req.headers.origin;
-  if (!origin) return true; // 브라우저 밖(서버·curl)에서 온 요청
-  const host = req.headers.host || "";
+  if (!origin) return false; /* Origin 헤더가 없으면 막는다 */
+  let parsed;
   try {
-    return new URL(origin).host === host;
+    parsed = new URL(origin);
   } catch (e) {
-    return false;
+    return false; /* Origin: "null" 등 파싱 실패 */
   }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+  const host = firstHeaderHost(req.headers["x-forwarded-host"] || req.headers.host || "");
+  if (!host) return false;
+  if (parsed.host.toLowerCase() !== host) return false;
+  return isAllowedOriginHost(parsed.hostname);
 }
 
 async function callGemini(model, key, prompt, temperature, timeoutMs, images) {
@@ -1205,15 +1227,10 @@ module.exports = async function handler(req, res) {
   const keys = getKeys();
 
   if (req.method === "GET" || req.method === "HEAD") {
+    /* index.html의 probeServerApi()가 쓰는 server·configured 두 값만 내려준다. */
     sendJson(res, 200, {
       server: true,
-      configured: keys.length > 0,
-      keys: keys.length,
-      primaryModel: PRIMARY_MODEL,
-      fallbackModel: FALLBACK_MODEL,
-      supportsLookup: true,
-      supportsImages: true,
-      maxImages: MAX_IMAGES
+      configured: keys.length > 0
     });
     return;
   }
@@ -1234,6 +1251,13 @@ module.exports = async function handler(req, res) {
     body = await readJsonBody(req);
   } catch (error) {
     sendJson(res, 400, { error: error.message });
+    return;
+  }
+
+  /* 모델 화이트리스트 — 비어 있지 않게 온 model이 허용된 2종이 아니면 즉시 거부한다. */
+  const requestedModel = body && body.model != null ? String(body.model).replace(/^models\//, "").trim() : "";
+  if (requestedModel && !ALLOWED_MODELS.has(requestedModel)) {
+    sendJson(res, 400, { error: "허용되지 않은 모델이에요" });
     return;
   }
 
