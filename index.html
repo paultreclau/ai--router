@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=17" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=18" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -639,7 +639,7 @@
       </section>
 
       <div class="sec">
-        <b id="toolCountLabel">보유 AI 19</b>
+        <b id="toolCountLabel">보유 AI 20</b>
         <div class="sec-tools">
           <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
@@ -700,7 +700,7 @@
         <p class="hint" id="toolManagerHint" style="margin:7px 2px 0;">👁️/🙈는 목록에서만 숨겨요 · 숨긴 AI도 추천&복사·그대로 토스·대안 후보에는 그대로 나와요.</p>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:2px;">
           <button type="button" id="refetchToolsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">🔄 추가 AI 연결 다시 찾기</button>
-          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 19종 복원</button>
+          <button type="button" id="restoreDefaultsBtn" style="border:none;background:none;color:var(--text-3);font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px;">↺ 기본 20종 복원</button>
         </div>
       </div>
     </details>
@@ -802,7 +802,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ═══════════════ 기본 보유 AI 19종 ═══════════════ */
+    /* ═══════════════ 기본 보유 AI 20종 ═══════════════ */
     const BASE_TOOLS = {
       gemini: { label: "제미나이", name: "제미나이 플러스 (Gemini Plus)", url: "https://gemini.google.com/app", appUrl: "googlegemini://", role: "긴 문서·이미지", quota: "플러스 유료 (여유)" },
       pickle: { label: "피클", name: "피클 (Pickle)", url: "pickle://", appUrl: "pickle://", role: "계정·실행·비서", quota: "일일 한도 절약 권장" },
@@ -822,7 +822,8 @@
       adotall: { label: "에이닷올", name: "에이닷올 (SKT 모두의 AI)", url: "https://all.adot.ai/", appUrl: "skt.adot://", role: "전화·증명서·KTX·취업", quota: "무료 (모두의 AI)" },
       eeumcube: { label: "이음큐브", name: "이음큐브 (KT 모두의 AI)", url: "https://eeumcube.daum.net/", appUrl: "https://eeumcube.onelink.me/dhE5/open", role: "고지서 판독·혜택·부동산", quota: "무료 (모두의 AI)" },
       toktokbaksa: { label: "톡톡박사", name: "톡톡박사 (카카오 모두의 AI)", url: "https://ai4all.kakao.com/", role: "선톡 알림·HWP 편집·등본·공유누리", quota: "무료 (모두의 AI)" },
-      vooy: { label: "부이", name: "부이 (vooy)", url: "https://app.vooy.com/", role: "일정·약속·탐색·반복 브리핑", quota: "무료 (기본 모델)" }
+      vooy: { label: "부이", name: "부이 (vooy)", url: "https://app.vooy.com/", role: "일정·약속·탐색·반복 브리핑", quota: "무료 (기본 모델)" },
+      verahealth: { label: "Vera Health", name: "Vera Health (의료 근거 AI)", url: "https://www.verahealth.ai/ko/home", role: "논문 근거·약물·진료지침", quota: "임상의 전용·무료 (한국어)" }
     };
     const BASE_TOOL_IDS = Object.keys(BASE_TOOLS);
 
@@ -879,6 +880,15 @@
         reason: "구글 캘린더·주소록이 연결된 부이(vooy)는 일정 조회·약속 조율과 가벼운 식당·장소 탐색, 반복 브리핑에 맡기기 좋습니다. (실제 등록·결제·메일 발송은 피클)",
         alts: ["pickle", "gemini_free", "chatgpt"],
         makePrompt: (q) => `[부이 요청] ${q}\n\n- 지금 연결된 구글 캘린더와 주소록 범위에서 일정을 조회하고, 약속 시간·장소 후보를 정리해줘.\n- 음식 취향·알레르기·예산 같은 내 조건이 있으면 반영하고, 가까운 곳 위주로 간단히 추천해줘.\n- Drive·메일·결제·예약 확정·외부 연락은 실행 전에 먼저 물어봐줘.\n- 자연스러운 말투로 짧게, 다음에 할 일 1~2개만 알려줘.`
+      },
+      {
+        id: "verahealth",
+        strong: /vera\s*health|베라\s*헬스|약물\s*상호작용|금기\s*(?:사항|약물)|임상\s*지침|진료\s*지침|논문\s*근거|근거\s*중심|감별\s*진단|의학\s*계산기|\bpico\b/i,
+        match: /의료|의학|질병|증상|진단|치료|수술|재활|검사|혈액검사|내시경|용종|고지혈증|약물|복약|처방|부작용|상호작용|금기|용량|논문|임상|가이드라인|진료|병원/i,
+        anti: /예약|결제|송금|메일|발송|캘린더|일정\s*등록|보험\s*청구|실비|서류|웹앱|배포|로그인|전화\s*(?:걸어|대신)|당근|번역\s*pdf/i,
+        reason: "Vera Health는 6,000만+ 동료 심사 논문·진료지침을 먼저 검색해 근거 강도 등급과 인라인 인용을 보여 주는 의료 근거 AI입니다. (개인 진단·처방 대체 불가, 개인 의료정보 입력 금지)",
+        alts: ["perplexity", "gemini", "chatgpt"],
+        makePrompt: (q) => `[Vera Health 요청] ${q}\n\n- 결론부터 두괄식으로(결론 → 핵심 근거·등급 → 의사에게 확인할 질문).\n- 가능하면 최신 진료지침·메타분석·무작위 대조시험(RCT) 중심으로 근거 강도와 인라인 인용을 함께 표시.\n- 약물 질문은 상호작용·금기·주의군을, 일반 참고 정보로만 정리(개인 식별 의료정보는 제외).`
       },
       {
         id: "pickle",
@@ -1220,7 +1230,8 @@
       adotall: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/4e/75/334e751e-025b-3ebb-be33-c55ed943d84d/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "📞" },
       eeumcube: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4d/a4/c1/4da4c125-fa3b-e208-f146-c3fb83e5779e/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🧊" },
       toktokbaksa: { src: "https://t1.kakaocdn.net/aoa/prod/web/latest/apple-touch-icon.png", emoji: "💬" },
-      vooy: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/62/1c/7e/621c7efc-331d-1eb9-0b9a-d2ae8b408e53/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🌟" }
+      vooy: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/62/1c/7e/621c7efc-331d-1eb9-0b9a-d2ae8b408e53/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/100x100bb.jpg", emoji: "🌟" },
+      verahealth: { src: "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f9/9c/ad/f99cad1a-f6e1-1041-8a6a-c856b87c4f4f/AppIcon-0-0-1x_U007epad-0-1-85-220.png/100x100bb.jpg", emoji: "🩺" }
     };
 
     function getToolLogoHtml(id) {
@@ -1284,7 +1295,7 @@
               <span class="nm">${escapeHtml(t.label)}</span>
             </button>`;
           }).join("")
-        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 19종 복원을 누르세요</div>`;
+        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 20종 복원을 누르세요</div>`;
       const lbl = $("toolCountLabel");
       if (lbl) lbl.textContent = `보유 AI ${ids.length}`;
     }
@@ -1310,7 +1321,7 @@
       if (!box) return;
       const ids = toolOrder.filter((id) => TOOLS[id]);
       if (!ids.length) {
-        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 19종 복원으로 되살릴 수 있어요</div>`;
+        box.innerHTML = `<div class="status">보유 AI가 없어요 · 아래 ↺ 기본 20종 복원으로 되살릴 수 있어요</div>`;
         return;
       }
       box.innerHTML = ids.map((id, i) => {
@@ -1392,7 +1403,7 @@
       rebuildTools();
       persistToolState();
       refreshToolViews();
-      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 19종 복원으로 되살릴 수 있어요"}`);
+      showToast(`🗑️ ${t.label} 뺐어요${isCustom ? "" : " · ↺ 기본 20종 복원으로 되살릴 수 있어요"}`);
     }
 
     function restoreDefaultTools() {
@@ -1744,7 +1755,7 @@
     }
 
     /* ═══════════════ 규칙 추천 ═══════════════ */
-    /* 직접 추가한 AI도 기본 19종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
+    /* 직접 추가한 AI도 기본 20종과 똑같이 규칙 추천에 참여한다 (키워드 매칭).
        목록에서 숨긴 AI도 추천 후보에는 그대로 들어간다. */
     function customRules() {
       return customTools
@@ -1833,6 +1844,9 @@
       if (/부이|\bvooy\b|레시피\s*스튜디오|recipe\s*studio|그룹\s*약속/i.test(q)) {
         return `${q}\n\n부이(vooy)에 붙여넣기: 지금 연결된 구글 캘린더와 주소록 범위에서 일정 조회·약속 조율·가벼운 식당·장소 탐색을 맡기고, 음식 취향·알레르기·예산 같은 내 조건을 반영해줘. Drive·메일·결제·예약 확정·외부 연락은 실행 전에 먼저 물어봐줘. 자연스러운 말투로 짧게, 다음에 할 일 1~2개만 알려줘.`;
       }
+      if (/vera\s*health|베라\s*헬스|약물\s*상호작용|금기\s*(?:사항|약물)|임상\s*지침|진료\s*지침|논문\s*근거|근거\s*중심|감별\s*진단|의학\s*계산기|\bpico\b/i.test(q)) {
+        return `${q}\n\nVera Health에 붙여넣기: 결론부터 두괄식으로(결론 → 핵심 근거·등급 → 의사에게 확인할 질문) 정리하고, 최신 진료지침·메타분석·무작위 대조시험(RCT) 중심으로 근거 강도 등급과 인라인 인용을 함께 표시해줘. 약물 질문은 상호작용·금기·주의군 중심으로, 개인 환자 데이터·식별 의료정보는 입력하지 말고 일반 참고 정보로만 정리해줘. 최종 판단은 담당 의사 확인이 필요해.`;
+      }
       if (/톡톡박사|선톡|한글\s*(?:문서|파일)|hwp|공유누리|공공\s*시설\s*예약|국민비서|전자\s*증명서|국민연금|매일\s*아침|시니어\s*퀴즈|루닛|삼쩜삼/i.test(q)) {
         return `${q}\n\n톡톡박사에 붙여넣기: 선톡·예약은 원하는 시간·주기와 받을 카카오톡을, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 단계를 먼저 확인해줘. HWP 문서는 바꿀 부분과 원하는 표현을 정리해 요청하고, 실행 후에는 '처리 결과 → 확인된 근거 → 남은 일' 순서로 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
       }
@@ -1863,7 +1877,7 @@
       return `${q}\n\n상황에 바로 적용할 수 있도록 핵심 기준과 구체적인 예시, 주의할 점 1가지를 포함해 정리해줘.\n- 결론부터 두괄식으로(결론 → 핵심 근거 → 다음 할 일).`;
     }
 
-    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 19종) */
+    /* Gemini 추천 프롬프트에 넣는 AI별 한 줄 기준 (기본 20종) */
     const TOOL_PROMPT_LINES = {
       pickle: "실제 로그인·예약·결제·민원·캘린더·메일 확인/발송·웹앱 배포처럼 계정으로 직접 실행하거나 기록을 바꿀 때만 선택. (실행 전용이 아니면 절대 pickle을 고르지 말 것!)",
       clovanote: "회의·통화·강의 녹음 파일 음성 변환(STT) 및 회의록 요약.",
@@ -1883,7 +1897,8 @@
       adotall: "에이닷올(SKT 모두의 AI). 공공 증명서 79종 발급(PASS 인증)·KTX 예매·라이너(Liner) 취업 지원(채용공고 탐색·자소서 첨삭·면접 질문, PC 웹)·통화녹음·노트 요약·1532-1000 전화·문자(검색·혜택 질문 전용)처럼 실제 처리가 필요한 일. 전화 대신 걸기는 SKT 본인인증 고객 한정·알뜰폰 제외(무료, 승인 필요).",
       eeumcube: "이음큐브(KT 모두의 AI). 고지서·안내장 사진 판독(금액·납부기한), 공고문 자격 분석(이미지·PDF 최대 5장), 혜택알리미(정부·지자체 혜택 조회·알림·신청), 주소 일괄 변경, 부동산·청약 시세, 국내 실시간 검색·금융·학습 정보.",
       toktokbaksa: "톡톡박사(카카오 모두의 AI). 선톡 알림·예약(매일 아침 날씨·일정), 한글(HWP) 문서 편집, 전자증명서 발급(국민비서)·공유누리 공공시설 예약, 국민연금 조회·임의가입, KTX 예매, 루닛 건강 상담·삼쩜삼 연말정산 환급·시니어 퀴즈(카카오톡·PC 웹, 무료).",
-      vooy: "부이(vooy) — 구글 캘린더·주소록만 연결된 개인 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑(Recipe Studio)에 적합. Drive·메일 미연결이라 결제·예약 확정·외부 연락은 실행 전 확인 필요."
+      vooy: "부이(vooy) — 구글 캘린더·주소록만 연결된 개인 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑(Recipe Studio)에 적합. Drive·메일 미연결이라 결제·예약 확정·외부 연락은 실행 전 확인 필요.",
+      verahealth: "Vera Health(의료 근거 AI) — 6,000만+ 동료 심사 논문·진료지침을 먼저 검색해 근거 강도 등급과 인라인 인용을 보여 줌. 논문 근거·약물 상호작용·금기·진료지침·감별 진단 질문 1순위(임상의 전용·무료, 한국어). 개인 환자 데이터·식별 정보 입력 금지, 개인 진단·처방 대체 불가, 최종 판단은 담당 의사 확인.",
     };
 
     /* 보유한 AI 전체(감춘 것 포함)를 추천 기준 줄로 만든다 (빼기만 자동 반영). */
@@ -1924,6 +1939,7 @@
 - grok: X(트위터) 실시간 반응·트렌드·직설적 비교 의견 1순위.
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포 등 실행 전용. 실행이 아니면 절대 pickle을 고르지 말 것.
 - vooy: 부이(vooy) — 구글 캘린더·주소록만 연결된 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑에 적합. 등록·결제·메일·Drive·예약 확정은 피클 담당.
+- verahealth: Vera Health(의료 근거 AI) — 동료 심사 논문·진료지침 검색으로 근거 강도 등급·인라인 인용 제시. 논문 근거·약물 상호작용·금기·진료지침·감별 진단 질문 1순위. 개인 진단·처방 대체 불가, 개인 의료정보 입력 금지.
 - 추가·커스텀 AI(예: 네이버 버드 등)도 역할이 요청에 더 잘 맞으면 기본 AI와 똑같이 공정하게 1순위·대안 후보로 포함하라.
 
 보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종 선택 기준 (가장 정확히 맞는 1순위 선택):\n${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모(적합하면 해당 AI를 추천):\n${extraAi}` : ""}
@@ -1945,6 +1961,7 @@
    - pickle 선택 시: 실행 대상과 완료 기준을 명확히 적고, 결제·삭제·외부 발송 전 확인 절차를 포함하라.
    - gemini_free_agent(제미전트) 선택 시: 에이전트가 스스로 조사·예약 작업을 진행하도록 목표·기간·완료 기준을 적고, 발송·결제·수정 전 확인 단계를 포함하라.
    - vooy(부이) 선택 시: 두괄식 지시 없이 자연스러운 말투로, 구글 캘린더·주소록만 연결된 범위에서 일정 조회·약속 조율·가벼운 식당·장소 탐색·반복 브리핑을 맡기도록 적고, Drive·메일·결제·예약 확정·외부 연락은 실행 전 확인 단계를 포함하라.
+   - verahealth 선택 시: 개인 환자 데이터·식별 의료정보는 입력하지 않고 일반 참고 정보로만 정리하도록, 최신 진료지침·메타분석·무작위 대조시험(RCT) 중심으로 근거 강도 등급과 인라인 인용을 함께 표시하도록, 개인 진단·처방을 대신하지 않고 최종 판단은 담당 의사 확인이 필요하다는 점을 포함하도록 지시하라.
    - adotall 선택 시: 전화·발급·예매·취업 서류 전에 대상·시간·요청 내용을 확인받는 승인 절차를 넣고, PASS 본인인증은 내가 직접 한다는 전제와 전화 대신 걸기는 SKT 고객 한정(알뜰폰 제외)임을 명시하라.
    - eeumcube 선택 시: 내 조건을 확인해 해당 항목만 표로 정리하고, 고지서·안내장은 금액·납부기한을 먼저 뽑고 공고문 자격 분석(이미지·PDF 최대 5장)은 신청 기한·필요 서류·출처를 포함하도록 지시하라.
    - toktokbaksa 선택 시: 선톡·예약은 시간·주기와 받을 카카오톡을 확인하고, HWP 편집은 바꿀 부분·원하는 표현을 적게 하며, 발급·예약·신청은 대상·기한과 본인인증(국민비서·공유누리) 절차를 포함하도록 지시하라.
@@ -2028,6 +2045,7 @@
 - grok: X(트위터) 실시간 반응·트렌드·직설적 의견 1순위.
 - pickle: 실제 로그인·예약·결제·민원·캘린더·메일·웹앱 배포처럼 직접 실행할 때만. 실행이 아니면 절대 고르지 말 것.
 - vooy: 부이(vooy) — 구글 캘린더·주소록만 연결된 에이전트. 캘린더 일정 조회·약속 조율, 가벼운 식당·장소 탐색, 반복 브리핑에 적합. 등록·결제·메일·Drive·예약 확정은 피클 담당.
+- verahealth: Vera Health(의료 근거 AI) — 동료 심사 논문·진료지침 검색으로 근거 강도 등급·인라인 인용 제시. 논문 근거·약물 상호작용·금기·진료지침·감별 진단 질문 1순위. 개인 진단·처방 대체 불가, 개인 의료정보 입력 금지.
 - 그 밖의 보유 AI·직접 추가 AI도 역할이 더 맞으면 기본 AI와 똑같이 공정하게 1순위·대안에 넣어라.
 
 보유 AI ${ownedToolIds().filter((id) => TOOLS[id]).length}종:
