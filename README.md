@@ -2,6 +2,8 @@
 
 보유 중인 AI 도구 중 목적에 맞는 하나를 골라 주고, 그 AI에 바로 붙여넣을 프롬프트를 만들어 복사해 주는 정적 웹앱입니다. 화면은 Apple iOS 리퀴드 글래스 스타일(라이트 / OLED 다크)이며, 입력 카드·보유 AI 20종 3열 그리드·최근 기록만 남긴 초간단 구성입니다.
 
+- **Vera Health 앱 직통 (?v=19)**: `verahealth` 타일에 `appUrl: "https://www.verahealth.ai/ko/m/"`를 추가했습니다. Apple `apple-app-site-association`의 Universal Link 패턴 `/*/m/*`와 일치하는 주소라 iOS에서는 Vera Health 앱(`io.vera.app`)을 먼저 열고, 앱이 없거나 웹이면 서버 307 리다이렉트로 `/ko/home` 웹이 열립니다. `openToolSmart`는 `https://` appUrl을 현재 탭 탑레벨 내비게이션(`window.location.href`)으로 열어 Universal Link를 발동합니다. 기존 `url`("https://www.verahealth.ai/ko/home")은 그대로 두었고, 아이콘 캐시 갱신용 `?v=`도 19로 올렸습니다.
+
 - **Vera Health 추가 (?v=18)**: 20번째 타일 `Vera Health`(일반 AI, 두괄식 지시 포함 대상)를 넣었습니다. 주소는 공식 한국어 웹 `https://www.verahealth.ai/ko/home`(Apple `apple-app-site-association` 확인 결과 `/*/m/*`만 앱 오픈이라 딥링크 추측 없이 웹 URL만, `appUrl` 없음), 아이콘은 App Store 공식 아이콘(iTunes 조회 `id6744374898`, country=kr), 이름 `Vera Health (의료 근거 AI)`, 역할 `논문 근거·약물·진료지침`, 한도 표기 `임상의 전용·무료 (한국어)`. 규칙 추천(`RULES`)에는 `Vera Health/베라 헬스/약물 상호작용/금기/임상·진료 지침/논문 근거/근거 중심/감별 진단/의학 계산기/PICO`와 의료·증상·진단·약물·처방·복약·논문·임상 키워드를 넣고, 예약·결제·메일·보험 청구·서류·웹앱·로그인·전화 대행 등 실행 요청은 `anti`로 걸렀습니다. `TOOL_PROMPT_LINES`·`systemPrompt`·`askBestTool`·`buildSmartPrompt`에 "개인 환자 데이터·식별 정보 입력 금지, 개인 진단·처방 대체 불가, 최종 판단은 담당 의사 확인"을 적었습니다. 아이콘 캐시 갱신용 `?v=`도 18로 올렸습니다. 기존 사용자의 `ai_router_tool_order_v1`(19종)에 `verahealth`가 없어도 병합 로직이 20번째로 붙입니다.
 
 - **제미전트 공식 앱 연결 (?v=17)**: 제미전트(`gemini_free_agent`) 타일의 `appUrl`을 `googlegemini://`(iOS 공식 Google Gemini 앱 스킴)로 전환했습니다. 앱을 먼저 열고, 앱이 없거나 데스크톱이면 기존 `https://gemini.google.com/u/1/agent` 웹으로 폴백합니다. 아이콘 캐시 갱신용 `?v=`도 17로 올렸습니다. 나머지 18종 도구·기능·저장 키(`ai_router_*`)는 그대로입니다.
