@@ -15,6 +15,10 @@
  * 키 값은 응답·오류 메시지·로그 어디에도 남기지 않는다.
  */
 
+const dns = require("dns");
+const net = require("net");
+const crypto = require("crypto");
+
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
 const PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.8-flash";
@@ -28,6 +32,13 @@ const TIMEOUT_MS = 25000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024; /* 질문 사진(base64)을 실어 보내도 되도록 넉넉히 */
 const MAX_IMAGES = 4; /* 질문 한 번에 붙일 수 있는 사진 수 */
 const IMAGE_MIME = /^image\/(jpeg|png|webp|gif|heic|heif)$/i;
+const MAX_PROMPT_CHARS = 24000; /* 일반 질문 프롬프트 상한(문자). 하루 쓰기엔 넉넉하고 한 번의 큰 소모는 막는다. */
+/* 요청 속도 제한(슬라이딩 창). 서버리스 메모리라 따뜻한 인스턴스마다 best-effort로 센다. */
+const RATE_LIMITS = {
+  chat: { perIp: 25, perIpWindowMs: 10 * 60 * 1000, global: 120, globalWindowMs: 60 * 60 * 1000 },
+  lookup: { perIp: 10, perIpWindowMs: 10 * 60 * 1000, global: 60, globalWindowMs: 60 * 60 * 1000 }
+};
+const RATE_MAX_KEYS = 5000;
 
 const LOOKUP_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -184,6 +195,79 @@ function sameOrigin(req) {
   return isAllowedOriginHost(parsed.hostname);
 }
 
+/* ═══════════════ 보안 방어: 속도 제한 · Sec-Fetch-Site · 선택 토큰 ═══════════════ */
+
+const rateBuckets = new Map(); /* key -> [timestamp, ...] 오름차순 */
+
+/* 클라이언트 IP. Vercel이 붙여 주는 x-real-ip를 먼저 보고, 없으면 x-forwarded-for 첫 홉, 그다음 소켓 주소. */
+function getClientIp(req) {
+  const headers = (req && req.headers) || {};
+  const real = firstHeaderHost(headers["x-real-ip"]);
+  if (real) return real.slice(0, 64);
+  const xff = firstHeaderHost(headers["x-forwarded-for"]);
+  if (xff) return xff.slice(0, 64);
+  const socketIp = req && req.socket && req.socket.remoteAddress ? String(req.socket.remoteAddress).toLowerCase() : "";
+  return socketIp.slice(0, 64) || "unknown";
+}
+
+function pruneRateBuckets(now, maxWindowMs) {
+  for (const [key, list] of rateBuckets) {
+    const last = list.length ? list[list.length - 1] : 0;
+    if (now - last > maxWindowMs) rateBuckets.delete(key);
+  }
+}
+
+function recentHits(key, now, windowMs) {
+  const list = rateBuckets.get(key) || [];
+  const cut = now - windowMs;
+  let i = 0;
+  while (i < list.length && list[i] <= cut) i++;
+  const kept = i ? list.slice(i) : list;
+  rateBuckets.set(key, kept);
+  return kept;
+}
+
+function checkRateLimit(req, kind) {
+  const cfg = kind === "lookup" ? RATE_LIMITS.lookup : RATE_LIMITS.chat;
+  const now = Date.now();
+  if (rateBuckets.size > RATE_MAX_KEYS) pruneRateBuckets(now, 60 * 60 * 1000);
+  const ip = getClientIp(req);
+  const ipKey = kind + ":ip:" + ip;
+  const ipHits = recentHits(ipKey, now, cfg.perIpWindowMs);
+  if (ipHits.length >= cfg.perIp) {
+    return { allowed: false, retryAfter: Math.max(1, Math.ceil((ipHits[0] + cfg.perIpWindowMs - now) / 1000)), scope: "ip" };
+  }
+  const globalKey = kind + ":global";
+  const globalHits = recentHits(globalKey, now, cfg.globalWindowMs);
+  if (globalHits.length >= cfg.global) {
+    return { allowed: false, retryAfter: Math.max(1, Math.ceil((globalHits[0] + cfg.globalWindowMs - now) / 1000)), scope: "global" };
+  }
+  ipHits.push(now);
+  globalHits.push(now);
+  return { allowed: true };
+}
+
+/* 브라우저가 붙이는 Sec-Fetch-Site가 있으면 same-origin·same-site만 허용한다. 헤더가 없는 요청은 계속 sameOrigin()이 판단한다. */
+function secFetchSiteBlocked(req) {
+  const raw = req && req.headers ? req.headers["sec-fetch-site"] : undefined;
+  if (raw == null) return false;
+  const site = String(raw).trim().toLowerCase();
+  if (!site) return false;
+  return site !== "same-origin" && site !== "same-site";
+}
+
+/* ASK_ACCESS_TOKEN 환경변수가 설정됐을 때만 X-Router-Token 헤더 일치를 요구한다. 비어 있으면(기본) 기존처럼 열어 둔다. */
+function accessTokenOk(req) {
+  const expected = String(process.env.ASK_ACCESS_TOKEN || "").trim();
+  if (!expected) return true;
+  const given = String((req && req.headers && req.headers["x-router-token"]) || "");
+  if (!given) return false;
+  const a = Buffer.from(given, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  try { return crypto.timingSafeEqual(a, b); } catch (e) { return false; }
+}
+
 async function callGemini(model, key, prompt, temperature, timeoutMs, images) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || TIMEOUT_MS);
@@ -326,6 +410,164 @@ function fetchWithTimeout(url, options, ms) {
   });
 }
 
+/* ═══════════════ lookup SSRF 방어: 공인 인터넷의 https 주소만 요청한다 ═══════════════ */
+
+function ipv4Bytes(ip) {
+  const parts = String(ip || "").split(".");
+  if (parts.length !== 4) return null;
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    if (!/^\d{1,3}$/.test(parts[i])) return null;
+    const n = Number(parts[i]);
+    if (n > 255) return null;
+    out.push(n);
+  }
+  return out;
+}
+
+function isBlockedIpv4(b) {
+  const a = b[0], c = b[1], d = b[2];
+  if (a === 0) return true; /* 0.0.0.0/8 */
+  if (a === 10) return true; /* 10.0.0.0/8 */
+  if (a === 100 && c >= 64 && c <= 127) return true; /* 100.64.0.0/10 */
+  if (a === 127) return true; /* 127.0.0.0/8 */
+  if (a === 169 && c === 254) return true; /* 169.254.0.0/16 */
+  if (a === 172 && c >= 16 && c <= 31) return true; /* 172.16.0.0/12 */
+  if (a === 192 && c === 0 && (d === 0 || d === 2)) return true; /* 192.0.0.0/24, 192.0.2.0/24 */
+  if (a === 192 && c === 88 && d === 99) return true; /* 192.88.99.0/24 (6to4 relay) */
+  if (a === 192 && c === 168) return true; /* 192.168.0.0/16 */
+  if (a === 198 && (c === 18 || c === 19)) return true; /* 198.18.0.0/15 */
+  if (a === 198 && c === 51 && d === 100) return true; /* 198.51.100.0/24 */
+  if (a === 203 && c === 0 && d === 113) return true; /* 203.0.113.0/24 */
+  if (a >= 224) return true; /* 224.0.0.0/4, 240.0.0.0/4 */
+  return false;
+}
+
+function ipv6Groups(addr) {
+  let s = String(addr || "").trim().toLowerCase();
+  if (!s) return null;
+  if (s.indexOf("%") >= 0) return null; /* 영역 ID(fe80::1%eth0 등) 거부 */
+  if (s.indexOf(".") >= 0) {
+    const lastColon = s.lastIndexOf(":");
+    if (lastColon < 0) return null;
+    const v4 = ipv4Bytes(s.slice(lastColon + 1));
+    if (!v4) return null;
+    s = s.slice(0, lastColon + 1) + ((v4[0] << 8) | v4[1]).toString(16) + ":" + ((v4[2] << 8) | v4[3]).toString(16);
+  }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - (left.length + right.length);
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = left.concat(new Array(Math.max(0, missing)).fill("0"), right);
+  if (groups.length !== 8) return null;
+  const out = [];
+  for (let i = 0; i < groups.length; i++) {
+    if (!/^[0-9a-f]{1,4}$/.test(groups[i])) return null;
+    out.push(parseInt(groups[i], 16));
+  }
+  return out;
+}
+
+function isPublicIpv6(g) {
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0) return false; /* ::, ::1, ::ffff:x.x.x.x, ::x.x.x.x */
+  if (g[0] === 0x0064 && g[1] === 0xff9b) return false; /* NAT64 64:ff9b::/96 */
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return false; /* 100::/64 discard */
+  if (g[0] === 0x2002) return false; /* 6to4 2002::/16 */
+  if ((g[0] & 0xe000) !== 0x2000) return false; /* 2000::/3 공인 유니캐스트 밖(루프백·ULA·링크로컬·멀티캐스트 등) */
+  if (g[0] === 0x2001 && g[1] === 0x0000) return false; /* Teredo 2001::/32 */
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return false; /* 문서용 2001:db8::/32 */
+  if (g[0] === 0x2001 && ((g[1] & 0xfff0) === 0x0010 || g[1] === 0x0020)) return false; /* ORCHID */
+  if (g[0] === 0x2001 && g[1] === 0x0002 && g[2] === 0) return false; /* 벤치마크 2001:2::/48 */
+  if ((g[0] & 0xfff0) === 0x3ff0) return false; /* 문서용 3fff::/20 */
+  return true;
+}
+
+function isPublicIp(address) {
+  const ip = String(address || "").trim().replace(/^\[|\]$/g, "");
+  const family = net.isIP(ip);
+  if (family === 4) {
+    const b = ipv4Bytes(ip);
+    return !!b && !isBlockedIpv4(b);
+  }
+  if (family === 6) {
+    const g = ipv6Groups(ip);
+    return !!g && isPublicIpv6(g);
+  }
+  return false;
+}
+
+/* 공인 인터넷의 https(기본 포트 443) 주소인지 검사한다.
+ * - http·다른 스킴·기본 외 포트·계정정보 포함 주소 거부
+ * - localhost·.localhost·.local·.internal·.home.arpa·.lan·단일 라벨 호스트 거부
+ * - IPv4/IPv6 리터럴과 DNS 조회 결과 전부(A·AAAA)가 공인 대역이어야 통과 */
+async function isSafePublicHttpsUrl(raw) {
+  const text = String(raw == null ? "" : raw).trim();
+  if (!text || text.length > 2048) return false;
+  let u;
+  try {
+    u = new URL(text);
+  } catch (e) {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  if (u.username || u.password) return false;
+  if (u.port && u.port !== "443") return false;
+  let host = String(u.hostname || "").toLowerCase();
+  if (!host) return false;
+  if (host.charAt(0) === "[") {
+    const inner = host.slice(1, -1);
+    return net.isIP(inner) === 6 && isPublicIp(inner);
+  }
+  host = host.replace(/\.+$/, "");
+  if (!host) return false;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".home.arpa") || host.endsWith(".lan")) return false;
+  if (host.indexOf(".") < 0) return false; /* 단일 라벨 = 내부 호스트명 */
+  if (net.isIP(host) === 4) return isPublicIp(host);
+  if (net.isIP(host) !== 0) return false;
+  let addresses = [];
+  try {
+    addresses = await dns.promises.lookup(host, { all: true, verbatim: true });
+  } catch (e) {
+    return false;
+  }
+  if (!Array.isArray(addresses) || !addresses.length) return false;
+  return addresses.every((entry) => entry && isPublicIp(entry.address));
+}
+
+/* redirect: "manual"로 한 홉씩 공인 https 주소인지 확인한 뒤에만 다음 주소로 넘어간다. */
+async function safeFetchPublicHttps(url, opts, timeoutMs, maxRedirects) {
+  const maxHops = maxRedirects == null ? 3 : maxRedirects;
+  let current = String(url || "");
+  for (let hop = 0; hop <= maxHops; hop++) {
+    if (!(await isSafePublicHttpsUrl(current))) {
+      const err = new Error("허용되지 않은 주소예요");
+      err.code = "UNSAFE_URL";
+      throw err;
+    }
+    const res = await fetchWithTimeout(current, Object.assign({}, opts || {}, { redirect: "manual" }), timeoutMs);
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      try { if (res.body && typeof res.body.cancel === "function") await res.body.cancel(); } catch (e) {}
+      if (!location) return res;
+      let next = "";
+      try { next = new URL(location, current).toString(); } catch (e) { next = ""; }
+      if (!next) {
+        const err = new Error("허용되지 않은 주소예요");
+        err.code = "UNSAFE_URL";
+        throw err;
+      }
+      current = next;
+      continue;
+    }
+    return res;
+  }
+  const err = new Error("리다이렉트가 너무 많아요");
+  err.code = "TOO_MANY_REDIRECTS";
+  throw err;
+}
+
 function parseJsonObject(text) {
   const cleaned = String(text || "").replace(/```json\s*/gi, "").replace(/```\s*/g, "");
   const start = cleaned.indexOf("{");
@@ -447,10 +689,9 @@ async function findOfficialSiteFromAppStore(app) {
   if (!pageUrl) return "";
   let html = "";
   try {
-    const res = await fetchWithTimeout(pageUrl, {
-      headers: { "User-Agent": DESKTOP_UA, "Accept-Language": "ko-KR,ko;q=0.9", Accept: "text/html,application/xhtml+xml" },
-      redirect: "follow"
-    }, 6000);
+    const res = await safeFetchPublicHttps(pageUrl, {
+      headers: { "User-Agent": DESKTOP_UA, "Accept-Language": "ko-KR,ko;q=0.9", Accept: "text/html,application/xhtml+xml" }
+    }, 6000, 3);
     html = (await res.text()).slice(0, 700000);
   } catch (e) {
     return "";
@@ -601,9 +842,9 @@ async function fetchAasa(origin, timeoutMs) {
   ];
   for (let i = 0; i < urls.length; i++) {
     try {
-      const res = await fetchWithTimeout(urls[i], {
+      const res = await safeFetchPublicHttps(urls[i], {
         headers: { "User-Agent": DESKTOP_UA, Accept: "application/json,text/plain,*/*" }
-      }, timeoutMs || 3000);
+      }, timeoutMs || 3000, 2);
       if (!res.ok) continue;
       const text = (await res.text()).slice(0, 200000);
       if (!text || text.charAt(0) === "<") continue;
@@ -691,9 +932,9 @@ async function findSchemeInScripts(html, baseUrl, tokens, budgetMs) {
     if (left < 900) break;
     tried += 1;
     try {
-      const res = await fetchWithTimeout(srcs[i], {
+      const res = await safeFetchPublicHttps(srcs[i], {
         headers: { "User-Agent": LOOKUP_UA, Accept: "application/javascript,text/javascript,*/*" }
-      }, Math.min(3500, left));
+      }, Math.min(3500, left), 2);
       if (!res.ok) continue;
       const text = (await res.text()).slice(0, 1600000);
       const scheme = findSchemeInText(text, tokens);
@@ -766,9 +1007,9 @@ function parseSiteHead(html, baseUrl) {
 async function fetchSiteInfo(url) {
   if (!url) return null;
   try {
-    const res = await fetchWithTimeout(url, {
+    const res = await safeFetchPublicHttps(url, {
       headers: { "User-Agent": LOOKUP_UA, "Accept-Language": "ko-KR,ko;q=0.9", Accept: "text/html,application/xhtml+xml" }
-    }, 5000);
+    }, 5000, 3);
     const ct = String(res.headers.get("content-type") || "");
     if (ct && !/html|xml|text/i.test(ct)) return null;
     const html = (await res.text()).slice(0, 400000);
@@ -777,7 +1018,7 @@ async function fetchSiteInfo(url) {
     info.status = res.status;
     if (!info.icons.length && info.manifest) {
       try {
-        const mr = await fetchWithTimeout(info.manifest, { headers: { "User-Agent": LOOKUP_UA } }, 3000);
+        const mr = await safeFetchPublicHttps(info.manifest, { headers: { "User-Agent": LOOKUP_UA } }, 3000, 2);
         if (mr.ok) {
           const mj = await mr.json();
           const icons = Array.isArray(mj.icons) ? mj.icons.slice() : [];
@@ -802,7 +1043,7 @@ async function fetchSiteInfo(url) {
 async function checkImageUrl(url) {
   if (!url || !/^https:\/\//i.test(url)) return false;
   try {
-    const res = await fetchWithTimeout(url, { headers: { "User-Agent": LOOKUP_UA, Accept: "image/*,*/*;q=0.5" } }, 3500);
+    const res = await safeFetchPublicHttps(url, { headers: { "User-Agent": LOOKUP_UA, Accept: "image/*,*/*;q=0.5" } }, 3500, 2);
     const ct = String(res.headers.get("content-type") || "").toLowerCase();
     try { if (res.body && typeof res.body.cancel === "function") await res.body.cancel(); } catch (e) {}
     return res.status >= 200 && res.status < 400 && /^image\//.test(ct);
@@ -1049,7 +1290,9 @@ async function handleLookup(res, body) {
     sendJson(res, 400, { ok: false, error: "AI 이름이 비어 있어요" });
     return;
   }
-  const givenWeb = webUrl(target);
+  /* 사용자가 적은 주소는 공인 https 주소일 때만 받아들인다(사설 IP·내부 호스트·http는 버린다). */
+  const rawGivenWeb = webUrl(target);
+  const givenWeb = rawGivenWeb && (await isSafePublicHttpsUrl(rawGivenWeb)) ? rawGivenWeb : "";
   const givenScheme = customScheme(target);
   const targetHost = hostOfUrl(givenWeb);
 
@@ -1067,15 +1310,15 @@ async function handleLookup(res, body) {
     urlSource = "input";
   } else if (app && app.sellerUrl) {
     const seller = webUrl(app.sellerUrl);
-    if (seller) { officialUrl = seller; urlSource = "itunes-seller"; }
+    if (seller && (await isSafePublicHttpsUrl(seller))) { officialUrl = seller; urlSource = "itunes-seller"; }
   }
   if (!officialUrl && app) {
     const fromStore = await withTimeout(findOfficialSiteFromAppStore(app), Math.max(1200, Math.min(6000, 9000 - (Date.now() - started)))).catch(() => "");
-    if (fromStore) { officialUrl = fromStore; urlSource = "appstore-privacy"; }
+    if (fromStore && (await isSafePublicHttpsUrl(fromStore))) { officialUrl = fromStore; urlSource = "appstore-privacy"; }
   }
   if (!officialUrl && grounded && grounded.url) {
     const cand = webUrl(grounded.url);
-    if (cand && relatedToBrand(cand, name, app, targetHost)) {
+    if (cand && relatedToBrand(cand, name, app, targetHost) && (await isSafePublicHttpsUrl(cand))) {
       officialUrl = cand;
       urlSource = "grounding";
     }
@@ -1246,6 +1489,26 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  /* 브라우저가 교차 사이트(cross-site) 요청이라고 알려 주면 막는다. */
+  if (secFetchSiteBlocked(req)) {
+    sendJson(res, 403, { error: "이 앱의 화면에서만 부를 수 있어요" });
+    return;
+  }
+
+  /* 모든 POST에 공통인 속도 제한(본문을 읽기 전에 먼저 센다). */
+  const chatLimit = checkRateLimit(req, "chat");
+  if (!chatLimit.allowed) {
+    res.setHeader("Retry-After", String(chatLimit.retryAfter));
+    sendJson(res, 429, { error: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.", retryAfter: chatLimit.retryAfter });
+    return;
+  }
+
+  /* ASK_ACCESS_TOKEN이 설정됐을 때만 토큰 헤더를 요구한다(기본은 비어 있어 그대로 동작). */
+  if (!accessTokenOk(req)) {
+    sendJson(res, 401, { error: "접근 토큰이 필요해요" });
+    return;
+  }
+
   let body;
   try {
     body = await readJsonBody(req);
@@ -1263,6 +1526,12 @@ module.exports = async function handler(req, res) {
 
   /* 새 AI 추가용 실시간 조회 — Gemini 키가 없어도 iTunes/사이트 메타로 동작한다. */
   if (body && body.mode === "lookup") {
+    const lookupLimit = checkRateLimit(req, "lookup");
+    if (!lookupLimit.allowed) {
+      res.setHeader("Retry-After", String(lookupLimit.retryAfter));
+      sendJson(res, 429, { error: "조회 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.", retryAfter: lookupLimit.retryAfter });
+      return;
+    }
     try {
       await handleLookup(res, body);
     } catch (error) {
@@ -1297,7 +1566,7 @@ module.exports = async function handler(req, res) {
     for (let m = 0; m < models.length; m++) {
       const model = models[m];
       try {
-        const text = await callGemini(model, key, prompt.slice(0, 60000), temperature, TIMEOUT_MS, images);
+        const text = await callGemini(model, key, prompt.slice(0, MAX_PROMPT_CHARS), temperature, TIMEOUT_MS, images);
         sendJson(res, 200, { text: text, model: model, keyIndex: k + 1 });
         return;
       } catch (error) {
