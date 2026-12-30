@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=21" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=22" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -541,7 +541,7 @@
     .btn-row + .btn-row { margin-top: 8px; }
     .app-pass-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .app-pass-row .btn { height: 38px; font-size: 12.5px; }
-    #appPassStatus.saved { color: var(--accent); font-weight: 600; }
+    #appPassStatus.saved, #cwEmailStatus.saved { color: var(--accent); font-weight: 600; }
     #baselineText, #textSheetText {
       width: 100%; min-height: 170px; max-height: 44vh; padding: 12px; border-radius: 14px;
       border: 1px solid var(--hairline); background: var(--field); color: var(--text);
@@ -700,7 +700,7 @@
       </div>
       <div class="cw-room hidden" id="cwRoomStrip">
         <span class="cw-room-txt">비공개 방 <b>to/paultreclauairoom</b> · 개인정보 0%</span>
-        <a class="cw-room-open" href="https://crosswalk.to/n" target="_blank" rel="noopener">열기 ↗</a>
+        <a class="cw-room-open" id="cwRoomOpenBtn" href="https://crosswalk.to/n" target="_blank" rel="noopener">열기 ↗</a>
       </div>
       <div class="tools" id="toolDirectory"></div>
 
@@ -747,6 +747,15 @@
         <button type="button" class="btn" id="appPassClear">삭제</button>
       </div>
       <div class="hint" id="appPassStatus">미입력 · 서버 호출 전 필요</div>
+    </div>
+    <div class="field" style="margin-top:12px;margin-bottom:2px;">
+      <label for="cwEmailInput">🌐 크로스워크 로그인 이메일</label>
+      <input id="cwEmailInput" type="email" placeholder="예: 이메일 주소" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" />
+      <div class="app-pass-row">
+        <button type="button" class="btn" id="cwEmailSave">저장</button>
+        <button type="button" class="btn" id="cwEmailClear">삭제</button>
+      </div>
+      <div class="hint" id="cwEmailStatus">이 기기에만 저장 · [열기 ↗] 클릭 시 클립보드 자동 복사 · 공개 저장소 미포함</div>
     </div>
     <hr class="sep" />
     <details id="toolManager" style="margin-top:0;">
@@ -1077,6 +1086,7 @@
     const DELETED_TOOLS_KEY = "ai_router_deleted_tools_v1";
     const CROSSWALK_KEY = "ai_router_cw_ids";
     const APP_PASS_KEY = "ai_router_app_pass"; /* 앱 비밀번호 — 설정 JSON 복사·넣기에는 담지 않는다 */
+    const CW_EMAIL_KEY = "ai_router_cw_email"; /* 크로스워크 로그인 이메일 — 이 기기에만, 설정 JSON 복사·넣기에는 담지 않는다 */
     const DEFAULT_CROSSWALK_IDS = ["pickle", "muse", "chatgpt", "claude", "grok"];
     let lastPromptRaw = "";
     let lastPromptRawMode = false; /* true 면 원문 그대로(스타일·기준선 없이) */
@@ -1827,6 +1837,16 @@
       });
     }
 
+    /* 크로스워크 [열기 ↗]: 저장된 이메일이 있으면 클립보드에 먼저 복사하고 토스트를 띄운 뒤, 링크는 그대로 새 탭으로 연다. */
+    if ($("cwRoomOpenBtn")) {
+      $("cwRoomOpenBtn").addEventListener("click", () => {
+        const email = getSavedCwEmail();
+        if (!email) return;
+        copyCwEmailSync(email);
+        showToast("이메일 복사됨 · 붙여넣기 하세요");
+      });
+    }
+
     if ($("cwFilterSeg")) {
       $("cwFilterSeg").addEventListener("click", (e) => {
         const btn = e.target.closest("[data-cw-filter]");
@@ -2334,6 +2354,35 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       }
     }
 
+    /* 크로스워크 [열기 ↗] 클릭 시: 새 탭이 열리기 전에 같은 사용자 제스처 안에서 동기식으로 이메일을 클립보드에 복사한다.
+     * iOS Safari·홈 화면 앱은 비동기 클립보드보다 execCommand('copy')가 확실해서 둘 다 시도한다. */
+    function copyCwEmailSync(text) {
+      let ok = false;
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "0";
+        ta.style.left = "-9999px";
+        ta.style.opacity = "0";
+        ta.style.fontSize = "16px";
+        const host = document.querySelector("dialog[open]") || document.body;
+        host.appendChild(ta);
+        try { ta.focus({ preventScroll: true }); } catch { ta.focus(); }
+        ta.select();
+        try { ta.setSelectionRange(0, text.length); } catch {}
+        ok = document.execCommand("copy");
+        host.removeChild(ta);
+      } catch { ok = false; }
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+      } catch {}
+      return ok;
+    }
+
     function openTextSheet(label, text) {
       const d = $("textSheet");
       if (!d) { showToast("복사가 막혀 있어요"); return; }
@@ -2686,6 +2735,9 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       delete o.app_password;
       delete o.ai_router_app_pass;
       delete o[APP_PASS_KEY];
+      delete o.cwEmail;
+      delete o.ai_router_cw_email;
+      delete o[CW_EMAIL_KEY];
       const legacyKey = (typeof o.apiKey === "string" ? o.apiKey : "").trim();
       if (!o.keys.gemini && o.provider !== "oneai" && /^AIza/.test(legacyKey)) o.keys.gemini = legacyKey;
       const legacyModel = (typeof o.model === "string" ? o.model : "").trim();
@@ -2762,6 +2814,23 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     /* 🔒 앱 비밀번호 — 이 브라우저 localStorage에만 보관하고 /api/ask POST마다 X-App-Password 헤더로 보낸다. */
     function getSavedAppPass() {
       try { return localStorage.getItem(APP_PASS_KEY) || ""; } catch { return ""; }
+    }
+
+    /* 🌐 크로스워크 로그인 이메일 — 이 브라우저 localStorage에만 보관한다(초기 로드에는 쓰지 않음).
+     * 공개 저장소에 절대 넣지 않는다: 설정 JSON 복사·넣기에서도 뺀다. */
+    const CW_EMAIL_HINT = "이 기기에만 저장 · [열기 ↗] 클릭 시 클립보드 자동 복사 · 공개 저장소 미포함";
+    function getSavedCwEmail() {
+      try { return localStorage.getItem(CW_EMAIL_KEY) || ""; } catch { return ""; }
+    }
+    function isValidCwEmail(v) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
+    }
+    function renderCwEmailStatus(notice) {
+      const el = $("cwEmailStatus");
+      if (!el) return;
+      const saved = !!getSavedCwEmail();
+      el.textContent = saved ? "✅ 저장됨 · " + CW_EMAIL_HINT : (notice || CW_EMAIL_HINT);
+      el.classList.toggle("saved", saved);
     }
 
     /* /api/ask POST 공통 헤더. 저장된 비밀번호가 없으면 헤더를 붙이지 않는다(서버가 401로 안내). */
@@ -2873,6 +2942,9 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       const ap = $("appPassInput");
       if (ap) ap.value = ""; /* 저장된 앱 비밀번호는 화면에 다시 채우지 않는다 */
       renderAppPassStatus();
+      const ce = $("cwEmailInput");
+      if (ce) ce.value = getSavedCwEmail(); /* 이메일은 이 기기에 저장된 값을 그대로 보여 준다(type=email, 평문) */
+      renderCwEmailStatus();
       renderApiKeySummary();
       renderToolManager();
       $("settingsDialog").showModal();
@@ -2901,6 +2973,25 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       showToast("🔒 앱 비밀번호를 지웠어요");
     });
 
+    /* 🌐 크로스워크 로그인 이메일 저장·삭제 — 누를 때만 localStorage에 쓴다(초기 로드에는 쓰지 않음). */
+    $("cwEmailSave").addEventListener("click", () => {
+      const input = $("cwEmailInput");
+      const v = (input ? input.value : "").trim();
+      if (!v) { showToast("크로스워크 이메일을 먼저 입력해 주세요"); if (input) input.focus(); return; }
+      if (!isValidCwEmail(v)) { showToast("이메일 형식이 맞지 않아요 · 다시 확인해 주세요"); if (input) input.focus(); return; }
+      try { localStorage.setItem(CW_EMAIL_KEY, v); } catch {}
+      if (input) input.value = v;
+      renderCwEmailStatus();
+      showToast("🌐 크로스워크 이메일을 이 기기에 저장했어요");
+    });
+    $("cwEmailClear").addEventListener("click", () => {
+      try { localStorage.removeItem(CW_EMAIL_KEY); } catch {}
+      const input = $("cwEmailInput");
+      if (input) input.value = "";
+      renderCwEmailStatus();
+      showToast("🌐 크로스워크 이메일을 지웠어요");
+    });
+
     $("saveSettings").addEventListener("click", () => {
       const typedAppPass = $("appPassInput") ? $("appPassInput").value : "";
       if (typedAppPass) {
@@ -2922,6 +3013,16 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
           extraAi: $("extraAiInput").value.trim()
         }, toolStateSnapshot())));
       } catch {}
+      const cwEl = $("cwEmailInput");
+      if (cwEl) {
+        const v = cwEl.value.trim();
+        try {
+          if (v && isValidCwEmail(v)) localStorage.setItem(CW_EMAIL_KEY, v);
+          else if (!v) localStorage.removeItem(CW_EMAIL_KEY);
+        } catch {}
+        cwEl.value = getSavedCwEmail();
+        renderCwEmailStatus();
+      }
       $("settingsDialog").close();
       showToast("이 아이폰에 저장했어요");
     });
@@ -2936,6 +3037,9 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       delete cfg.appPass;
       delete cfg.ai_router_app_pass;
       delete cfg[APP_PASS_KEY];
+      delete cfg.cwEmail;
+      delete cfg.ai_router_cw_email;
+      delete cfg[CW_EMAIL_KEY];
       const raw = JSON.stringify(cfg);
       const ok = await copyText("AIROUTER_CFG:" + btoa(unescape(encodeURIComponent(raw))));
       showToast(ok ? "📤 설정 전체 복사 완료 · 홈화면 앱에서 '넣기'" : "복사가 막혔어요");
@@ -3547,6 +3651,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     renderHistory();
     renderToolManager();
     renderPhotoStrip();
+    renderCwEmailStatus();
   </script>
 </body>
 </html>
