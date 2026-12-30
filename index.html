@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=22" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=23" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -695,8 +695,8 @@
       </div>
       <div class="seg cw-filter" id="cwFilterSeg" role="group" aria-label="AI 분류 필터">
         <button type="button" data-cw-filter="all" aria-pressed="true">전체 <span class="cnt">20</span></button>
-        <button type="button" data-cw-filter="cw" aria-pressed="false">🌐 크로스워크 <span class="cnt">5</span></button>
-        <button type="button" data-cw-filter="other" aria-pressed="false">미연결 <span class="cnt">15</span></button>
+        <button type="button" data-cw-filter="cw" aria-pressed="false">🌐 크로스워크 <span class="cnt">6</span></button>
+        <button type="button" data-cw-filter="other" aria-pressed="false">미연결 <span class="cnt">14</span></button>
       </div>
       <div class="cw-room hidden" id="cwRoomStrip">
         <span class="cw-room-txt">비공개 방 <b>to/paultreclauairoom</b> · 개인정보 0%</span>
@@ -1085,9 +1085,11 @@
     const HIDDEN_TOOLS_KEY = "ai_router_hidden_tools_v1";
     const DELETED_TOOLS_KEY = "ai_router_deleted_tools_v1";
     const CROSSWALK_KEY = "ai_router_cw_ids";
+    const CW_MIGRATION_V23_KEY = "ai_router_cw_v23_gemini_migrated"; /* v23 1회성 마이그레이션 표시 — 저장값이 있을 때만 쓴다 */
     const APP_PASS_KEY = "ai_router_app_pass"; /* 앱 비밀번호 — 설정 JSON 복사·넣기에는 담지 않는다 */
     const CW_EMAIL_KEY = "ai_router_cw_email"; /* 크로스워크 로그인 이메일 — 이 기기에만, 설정 JSON 복사·넣기에는 담지 않는다 */
-    const DEFAULT_CROSSWALK_IDS = ["pickle", "muse", "chatgpt", "claude", "grok"];
+    const DEFAULT_CROSSWALK_IDS = ["pickle", "muse", "chatgpt", "claude", "grok", "gemini_free_agent"];
+    const LEGACY_DEFAULT_CROSSWALK_IDS_V22 = ["pickle", "muse", "chatgpt", "claude", "grok"]; /* v20~v22 기본 5종 */
     let lastPromptRaw = "";
     let lastPromptRawMode = false; /* true 면 원문 그대로(스타일·기준선 없이) */
     let lastDirectQuery = "";
@@ -1201,13 +1203,29 @@
     let customTools = readJsonArray(CUSTOM_TOOLS_KEY).map(normalizeCustomTool).filter(Boolean);
     let hiddenIds = readJsonArray(HIDDEN_TOOLS_KEY).filter((x) => typeof x === "string");
     let deletedIds = readJsonArray(DELETED_TOOLS_KEY).filter((x) => typeof x === "string" && BASE_TOOL_IDS.indexOf(x) >= 0);
-    /* 크로스워크 연결 AI — 사용자가 CW를 누를 때만 저장한다. 저장값이 없으면 기본 5종을 메모리에서만 쓴다(초기 로드에 저장 안 함). */
+    /* 크로스워크 연결 AI — 사용자가 CW를 누를 때만 저장한다. 저장값이 없으면 기본 6종을 메모리에서만 쓴다(초기 로드에 저장 안 함).
+     * v23 1회성 마이그레이션: v20~v22의 기본 5종을 그대로 쓰던 기기만 제미전트(gemini_free_agent)를 추가한다.
+     * 사용자가 직접 바꾼 목록은 건드리지 않고, 저장값이 없을 때는 아무것도 쓰지 않는다. */
     function loadCrosswalkIds() {
       try {
         const raw = localStorage.getItem(CROSSWALK_KEY);
         if (raw != null) {
           const v = JSON.parse(raw);
-          if (Array.isArray(v)) return v.filter((x) => typeof x === "string");
+          if (Array.isArray(v)) {
+            let ids = v.filter((x) => typeof x === "string");
+            let migrated = false;
+            try { migrated = localStorage.getItem(CW_MIGRATION_V23_KEY) === "1"; } catch {}
+            if (!migrated) {
+              const isLegacyDefault = ids.length === LEGACY_DEFAULT_CROSSWALK_IDS_V22.length
+                && LEGACY_DEFAULT_CROSSWALK_IDS_V22.every((id) => ids.indexOf(id) >= 0);
+              if (isLegacyDefault) {
+                ids = ids.concat(["gemini_free_agent"]);
+                try { localStorage.setItem(CROSSWALK_KEY, JSON.stringify(ids)); } catch {}
+              }
+              try { localStorage.setItem(CW_MIGRATION_V23_KEY, "1"); } catch {}
+            }
+            return ids;
+          }
         }
       } catch {}
       return DEFAULT_CROSSWALK_IDS.slice();
