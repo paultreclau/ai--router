@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=19" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -245,6 +245,7 @@
     }
     .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
     .tool {
+      position: relative;
       display: flex; flex-direction: column; align-items: center; gap: 7px;
       padding: 11px 6px 9px; border-radius: 17px;
       background: var(--glass); border: 1px solid var(--glass-line);
@@ -282,6 +283,14 @@
     .tool .nm {
       display: block; max-width: 100%; font-size: 11px; font-weight: 650; color: var(--text-2);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* 크로스워크 연결 타일 표시 — 타일 높이·아이콘·이름·끌기에 영향 없음 */
+    .tool .cw-mark {
+      position: absolute; top: 5px; right: 5px;
+      padding: 1px 4px; border-radius: 999px;
+      font-size: 8px; font-weight: 800; line-height: 1.35; letter-spacing: 0.02em;
+      color: var(--accent); background: var(--accent-soft);
+      pointer-events: none; -webkit-user-select: none; user-select: none;
     }
 
     /* 접이식 */
@@ -348,6 +357,7 @@
       background: var(--accent-soft); color: var(--accent);
     }
     .badge.rule { background: var(--surface-2); color: var(--text-2); }
+    .badge.cw-result { margin-left: 5px; background: var(--surface-2); color: var(--text-2); }
     .ai-name { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 9px 0 0; }
     .reason { margin: 7px 0 12px; font-size: 13px; color: var(--text-2); line-height: 1.55; }
     .prompt-box {
@@ -435,6 +445,9 @@
     .tm-btn:disabled { opacity: 0.3; }
     .tm-btn.on { background: var(--accent-soft); border-color: transparent; }
     .tm-btn.danger { color: var(--danger); }
+    .tm-btn.tm-cw { font-size: 9px; font-weight: 800; letter-spacing: -0.02em; color: var(--text-3); }
+    .tm-btn.tm-cw.cw-on { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(0, 122, 255, 0.24); }
+    html[data-theme="dark"] .tm-btn.tm-cw.cw-on { box-shadow: 0 2px 8px rgba(10, 132, 255, 0.4); }
 
     .toast {
       position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom));
@@ -494,6 +507,36 @@
       background: rgba(120, 120, 128, 0.42);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
+    /* 크로스워크 분류 필터 · 비공개 방 안내 */
+    .cw-filter.seg {
+      grid-template-columns: 0.86fr 1.4fr 1fr;
+      margin: 0 0 10px;
+    }
+    .cw-filter.seg button {
+      height: 40px; padding: 0 4px; font-size: 12px; letter-spacing: -0.025em; white-space: nowrap;
+    }
+    .cw-filter.seg button .cnt { font-weight: 800; font-variant-numeric: tabular-nums; opacity: 0.7; }
+    .cw-filter.seg button[data-cw-filter="cw"][aria-pressed="true"] { color: var(--accent); }
+    .cw-room {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin: 0 0 9px; padding: 7px 8px 7px 12px; border-radius: 13px;
+      border: 1px solid var(--glass-line); background: var(--glass);
+      -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+      box-shadow: var(--shadow-sm);
+    }
+    .cw-room-txt {
+      min-width: 0; font-size: 11.5px; font-weight: 650; color: var(--text-2);
+      letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cw-room-txt b { font-weight: 750; color: var(--text); }
+    .cw-room-open {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px;
+      padding: 7px 12px; border-radius: 999px; text-decoration: none;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 11.5px; font-weight: 750; line-height: 1.25; white-space: nowrap;
+      transition: transform 0.12s ease;
+    }
+    .cw-room-open:active { transform: scale(0.94); }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn-row + .btn-row { margin-top: 8px; }
     #baselineText, #textSheetText {
@@ -572,6 +615,7 @@
       .act { font-size: 13.5px; }
       .acts.trio { gap: 5px; }
       .acts.trio .act { font-size: 11.5px; gap: 2px; }
+      .cw-filter.seg button { font-size: 11px; }
       .tool .nm { font-size: 10px; }
     }
   </style>
@@ -625,6 +669,7 @@
 
       <section class="glass card hidden" id="resultCard">
         <span class="badge rule" id="modeBadge">⚡ 추천</span>
+        <span class="badge cw-result hidden" id="resCwBadge" title="크로스워크 연결 AI">🌐 크로스워크</span>
         <div class="ai-name" id="resPrimary"></div>
         <p class="reason" id="resReason"></p>
         <textarea class="prompt-box" id="resPrompt" rows="5" spellcheck="false"></textarea>
@@ -644,6 +689,15 @@
           <span id="orderHint">길게 눌러 순서 이동</span>
           <button type="button" class="order-pill" id="orderToggleBtn" aria-pressed="false" title="순서 바꾸기">↕️ 순서</button>
         </div>
+      </div>
+      <div class="seg cw-filter" id="cwFilterSeg" role="group" aria-label="AI 분류 필터">
+        <button type="button" data-cw-filter="all" aria-pressed="true">전체 <span class="cnt">20</span></button>
+        <button type="button" data-cw-filter="cw" aria-pressed="false">🌐 크로스워크 <span class="cnt">5</span></button>
+        <button type="button" data-cw-filter="other" aria-pressed="false">미연결 <span class="cnt">15</span></button>
+      </div>
+      <div class="cw-room hidden" id="cwRoomStrip">
+        <span class="cw-room-txt">비공개 방 <b>to/paultreclauairoom</b> · 개인정보 0%</span>
+        <a class="cw-room-open" href="https://crosswalk.to/n" target="_blank" rel="noopener">열기 ↗</a>
       </div>
       <div class="tools" id="toolDirectory"></div>
 
@@ -1009,6 +1063,8 @@
     const CUSTOM_TOOLS_KEY = "ai_router_custom_tools_v1";
     const HIDDEN_TOOLS_KEY = "ai_router_hidden_tools_v1";
     const DELETED_TOOLS_KEY = "ai_router_deleted_tools_v1";
+    const CROSSWALK_KEY = "ai_router_cw_ids";
+    const DEFAULT_CROSSWALK_IDS = ["pickle", "muse", "chatgpt", "claude", "grok"];
     let lastPromptRaw = "";
     let lastPromptRawMode = false; /* true 면 원문 그대로(스타일·기준선 없이) */
     let lastDirectQuery = "";
@@ -1122,6 +1178,24 @@
     let customTools = readJsonArray(CUSTOM_TOOLS_KEY).map(normalizeCustomTool).filter(Boolean);
     let hiddenIds = readJsonArray(HIDDEN_TOOLS_KEY).filter((x) => typeof x === "string");
     let deletedIds = readJsonArray(DELETED_TOOLS_KEY).filter((x) => typeof x === "string" && BASE_TOOL_IDS.indexOf(x) >= 0);
+    /* 크로스워크 연결 AI — 사용자가 CW를 누를 때만 저장한다. 저장값이 없으면 기본 5종을 메모리에서만 쓴다(초기 로드에 저장 안 함). */
+    function loadCrosswalkIds() {
+      try {
+        const raw = localStorage.getItem(CROSSWALK_KEY);
+        if (raw != null) {
+          const v = JSON.parse(raw);
+          if (Array.isArray(v)) return v.filter((x) => typeof x === "string");
+        }
+      } catch {}
+      return DEFAULT_CROSSWALK_IDS.slice();
+    }
+    function saveCrosswalkIds() {
+      writeJsonArray(CROSSWALK_KEY, crosswalkIds);
+    }
+    let crosswalkIds = loadCrosswalkIds();
+    /* 필터 상태는 이번 화면에서만 유지한다 — 새로고침하면 항상 전체. */
+    let cwFilter = "all"; /* all | cw | other */
+    function isCrosswalk(id) { return crosswalkIds.indexOf(id) >= 0; }
     let toolMapCustom = {};
     let toolOrder = [];
 
@@ -1155,6 +1229,19 @@
     /* 그리드에 실제로 보이는 AI — 지금 순서(toolOrder) 그대로 · 감춤(hiddenIds)만 여기서 뺀다 */
     function visibleToolIds() {
       return ownedToolIds().filter((id) => hiddenIds.indexOf(id) < 0);
+    }
+    /* 지금 필터에 맞는 그리드 표시 목록 — 순서(toolOrder)는 그대로 유지한다. */
+    function directoryToolIds() {
+      const ids = visibleToolIds().filter((id) => TOOLS[id]);
+      if (cwFilter === "cw") return ids.filter((id) => isCrosswalk(id));
+      if (cwFilter === "other") return ids.filter((id) => !isCrosswalk(id));
+      return ids;
+    }
+    function cwCounts() {
+      const ids = visibleToolIds().filter((id) => TOOLS[id]);
+      let cw = 0;
+      ids.forEach((id) => { if (isCrosswalk(id)) cw += 1; });
+      return { total: ids.length, cw: cw, other: ids.length - cw };
     }
     function pickToolId(id) {
       return TOOLS[id] ? id : firstToolId();
@@ -1282,38 +1369,76 @@
 
     function toolBox() { return $("toolDirectory"); }
 
+    function renderCwFilter(counts) {
+      const seg = $("cwFilterSeg");
+      if (!seg) return;
+      const c = counts || cwCounts();
+      const setPart = (key, n) => {
+        const b = seg.querySelector(`[data-cw-filter="${key}"]`);
+        if (!b) return;
+        b.setAttribute("aria-pressed", cwFilter === key ? "true" : "false");
+        const cnt = b.querySelector(".cnt");
+        if (cnt) cnt.textContent = String(n);
+      };
+      setPart("all", c.total);
+      setPart("cw", c.cw);
+      setPart("other", c.other);
+      const room = $("cwRoomStrip");
+      if (room) room.classList.toggle("hidden", cwFilter !== "cw");
+    }
+
+    function updateOrderHint() {
+      const hint = $("orderHint");
+      if (!hint) return;
+      hint.textContent = reorderMode ? "끌어서 옮기기" : (cwFilter !== "all" ? "전체에서 순서 변경" : "길게 눌러 순서 이동");
+    }
+
     function renderDirectory() {
       const box = toolBox();
       if (!box) return;
       box.classList.toggle("reordering", reorderMode);
-      const ids = visibleToolIds().filter((id) => TOOLS[id]);
+      const counts = cwCounts();
+      renderCwFilter(counts);
+      updateOrderHint();
+      const ids = directoryToolIds();
       box.innerHTML = ids.length
         ? ids.map((id) => {
             const t = TOOLS[id];
-            return `<button type="button" class="tool" data-tool-id="${escapeHtml(id)}" aria-label="${escapeHtml(t.label)}">
+            const cw = isCrosswalk(id);
+            return `<button type="button" class="tool" data-tool-id="${escapeHtml(id)}" aria-label="${escapeHtml(t.label)}${cw ? " · 크로스워크 연결" : ""}">
               ${getToolLogoHtml(id)}
-              <span class="nm">${escapeHtml(t.label)}</span>
+              <span class="nm">${escapeHtml(t.label)}</span>${cw ? `<span class="cw-mark" title="크로스워크 연결" aria-label="크로스워크 연결">CW</span>` : ""}
             </button>`;
           }).join("")
-        : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 20종 복원을 누르세요</div>`;
+        : counts.total && cwFilter === "cw"
+          ? `<div class="tools-empty">크로스워크에 지정된 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 CW를 켜 주세요</div>`
+          : counts.total && cwFilter === "other"
+            ? `<div class="tools-empty">미연결 AI가 없어요 · 모든 AI가 크로스워크에 연결돼 있어요</div>`
+            : `<div class="tools-empty">보유 AI가 없어요 · ⚙️ → 🛠️ 보유 AI 관리에서 추가하거나 ↺ 기본 20종 복원을 누르세요</div>`;
       const lbl = $("toolCountLabel");
-      if (lbl) lbl.textContent = `보유 AI ${ids.length}`;
+      if (lbl) lbl.textContent = `보유 AI ${counts.total}`;
     }
 
     function setReorderMode(on) {
       if (drag) finishDrag(false, "mode");
+      let switchedFromFilter = false;
+      if (on && cwFilter !== "all") {
+        /* 분류 필터 중에는 순서 편집을 막고 전체 보기로 안전하게 돌아간다 */
+        cwFilter = "all";
+        switchedFromFilter = true;
+        renderDirectory();
+      }
       reorderMode = !!on;
       const btn = $("orderToggleBtn");
-      const hint = $("orderHint");
       if (btn) {
         btn.setAttribute("aria-pressed", reorderMode ? "true" : "false");
         btn.textContent = reorderMode ? "완료" : "↕️ 순서";
         btn.title = reorderMode ? "순서 편집 끝내기" : "순서 바꾸기";
       }
-      if (hint) hint.textContent = reorderMode ? "끌어서 옮기기" : "길게 눌러 순서 이동";
+      updateOrderHint();
       const box = toolBox();
       if (box) box.classList.toggle("reordering", reorderMode);
-      if (reorderMode) showToast("순서 편집 — 타일을 끌어서 옮기세요");
+      if (reorderMode) showToast(switchedFromFilter ? "전체 보기에서 순서를 바꿀 수 있어요 — 타일을 끌어서 옮기세요" : "순서 편집 — 타일을 끌어서 옮기세요");
     }
 
     function renderToolManager() {
@@ -1328,9 +1453,11 @@
         const t = TOOLS[id];
         const isCustom = !!toolMapCustom[id];
         const isHidden = hiddenIds.indexOf(id) >= 0;
+        const isCw = isCrosswalk(id);
         return `<div class="tm-row${isHidden ? " off" : ""}" data-tm-id="${escapeHtml(id)}">
           <span class="tm-ic">${getToolLogoHtml(id)}</span>
           <span class="tm-nm" title="${escapeHtml(t.role || t.label)}">${escapeHtml(t.label)}${isCustom ? `<b class="tm-badge">추가</b>` : ""}</span>
+          <button type="button" class="tm-btn tm-cw${isCw ? " cw-on" : ""}" data-tm-act="cw" aria-pressed="${isCw ? "true" : "false"}" aria-label="크로스워크 연결 여부" title="크로스워크 연결 여부">CW</button>
           <button type="button" class="tm-btn" data-tm-act="up" ${i === 0 ? "disabled" : ""} aria-label="위로">▲</button>
           <button type="button" class="tm-btn" data-tm-act="down" ${i === ids.length - 1 ? "disabled" : ""} aria-label="아래로">▼</button>
           <button type="button" class="tm-btn${isHidden ? " on" : ""}" data-tm-act="hide" aria-pressed="${isHidden ? "true" : "false"}" aria-label="${isHidden ? "보이기" : "감추기"}">${isHidden ? "🙈" : "👁️"}</button>
@@ -1345,7 +1472,8 @@
         customTools: customTools,
         hiddenTools: hiddenIds,
         deletedTools: deletedIds,
-        toolOrder: toolOrder
+        toolOrder: toolOrder,
+        cwIds: crosswalkIds.slice()
       };
     }
     function persistToolState() {
@@ -1356,6 +1484,11 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(cur));
       } catch {}
     }
+    function setResCrosswalkBadge(toolId) {
+      const b = $("resCwBadge");
+      if (b) b.classList.toggle("hidden", !(toolId && TOOLS[toolId] && isCrosswalk(toolId)));
+    }
+
     function refreshToolViews() {
       renderDirectory();
       renderToolManager();
@@ -1365,7 +1498,24 @@
       if (card && !card.classList.contains("hidden")) {
         const shown = $("openAiLink") ? $("openAiLink").dataset.toolId : "";
         if (shown && !TOOLS[shown]) card.classList.add("hidden");
+        else setResCrosswalkBadge(shown);
       }
+    }
+
+    function toggleCrosswalkTool(id) {
+      const t = TOOLS[id];
+      if (!t) return;
+      const at = crosswalkIds.indexOf(id);
+      if (at >= 0) {
+        crosswalkIds.splice(at, 1);
+        showToast(`${t.label}: 크로스워크 해제`);
+      } else {
+        crosswalkIds.push(id);
+        showToast(`${t.label}: 크로스워크 연결`);
+      }
+      saveCrosswalkIds();
+      persistToolState();
+      refreshToolViews();
     }
 
     function toggleHiddenTool(id) {
@@ -1445,6 +1595,7 @@
         }
         if (act === "hide") { toggleHiddenTool(id); return; }
         if (act === "del") { deleteTool(id); return; }
+        if (act === "cw") { toggleCrosswalkTool(id); return; }
       });
     }
     if ($("restoreDefaultsBtn")) {
@@ -1455,6 +1606,12 @@
     function startDrag(tile, pointerId, x, y) {
       const box = toolBox();
       if (!box || drag || !tile || !box.contains(tile)) return;
+      if (cwFilter !== "all") {
+        /* 분류 필터 보기에서는 순서 편집을 막는다 */
+        suppressClickUntil = Date.now() + 800;
+        showToast("전체 보기에서 순서를 바꿀 수 있어요");
+        return;
+      }
       const r = tile.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return;
 
@@ -1657,6 +1814,19 @@
       });
     }
 
+    if ($("cwFilterSeg")) {
+      $("cwFilterSeg").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cw-filter]");
+        if (!btn) return;
+        const next = btn.getAttribute("data-cw-filter");
+        if (next !== "all" && next !== "cw" && next !== "other") return;
+        if (next === cwFilter) return;
+        cwFilter = next;
+        if (reorderMode && cwFilter !== "all") setReorderMode(false);
+        renderDirectory();
+      });
+    }
+
     /* ═══════════════ 최근 기록 ═══════════════ */
     function getHistoryList() {
       try {
@@ -1732,6 +1902,7 @@
       setResPromptValue(prompt, { raw: !!raw });
       $("openAiLink").href = p.url || "#";
       $("openAiLink").dataset.toolId = TOOLS[pid] ? pid : "";
+      setResCrosswalkBadge(TOOLS[pid] ? pid : "");
 
       if (!skipHistory) {
         saveHistoryItem({
@@ -1998,6 +2169,7 @@
             setResPromptValue(finalPrompt);
             $("openAiLink").href = "#";
             $("openAiLink").dataset.toolId = "";
+            setResCrosswalkBadge("");
             saveHistoryItem({
               query: q, mode: "ai", modeLabel: badgeLabel,
               primaryId: "custom", primaryName: parsed.primaryName,
@@ -2504,11 +2676,12 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
         models: { gemini: model },
         extraAi: typeof o.extraAi === "string" ? o.extraAi : ""
       };
-      /* 보유 AI 상태(직접 추가·감춤·뺌·순서)는 들어 있을 때만 그대로 옮긴다. */
+      /* 보유 AI 상태(직접 추가·감춤·뺌·순서·크로스워크 연결)는 들어 있을 때만 그대로 옮긴다. */
       if (Array.isArray(o.customTools)) cfg.customTools = o.customTools;
       if (Array.isArray(o.hiddenTools)) cfg.hiddenTools = o.hiddenTools;
       if (Array.isArray(o.deletedTools)) cfg.deletedTools = o.deletedTools;
       if (Array.isArray(o.toolOrder)) cfg.toolOrder = o.toolOrder;
+      if (Array.isArray(o.cwIds)) cfg.cwIds = o.cwIds;
       return cfg;
     }
 
@@ -2681,6 +2854,10 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
         if (Array.isArray(incoming && incoming.deletedTools)) {
           deletedIds = incoming.deletedTools.filter((x) => typeof x === "string" && BASE_TOOL_IDS.indexOf(x) >= 0);
           writeJsonArray(DELETED_TOOLS_KEY, deletedIds);
+        }
+        if (Array.isArray(incoming && incoming.cwIds)) {
+          crosswalkIds = incoming.cwIds.filter((x) => typeof x === "string");
+          writeJsonArray(CROSSWALK_KEY, crosswalkIds);
         }
         rebuildTools();
         toolOrder = getOrderedToolIds();
@@ -3233,6 +3410,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
         $("resPrompt").value = withBaseline(withStyle(withOriginal(item.query, item.prompt || item.query)));
         $("openAiLink").href = "#";
         $("openAiLink").dataset.toolId = "";
+        setResCrosswalkBadge("");
         $("resultCard").classList.remove("hidden");
         $("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
       } else {
