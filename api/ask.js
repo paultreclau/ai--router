@@ -3,6 +3,11 @@
  * 브라우저에 Gemini API 키를 두지 않고, Vercel 환경변수로만 구글 Gemini를 호출한다.
  *   GEMINI_API_KEY_1 (메인) → 실패·한도 초과 시 GEMINI_API_KEY_2 (백업) 자동 폴백
  *
+ * 인증
+ *   모든 POST에는 앱 비밀번호 헤더 X-App-Password가 있어야 한다.
+ *   기대값은 환경변수 APP_PASSWORD와 SHA-256 다이제스트의 timingSafeEqual로 비교한다.
+ *   APP_PASSWORD가 비어 있으면 닫힘(fail closed)으로 503을 돌려준다.
+ *
  * 요청 (JSON)
  *   { prompt, model?, temperature?, images? }     ← 프롬프트 + 사진(inlineData) 최대 4장
  *   { systemPrompt, userPrompt, model? }          ← 시스템/사용자 프롬프트를 나눠 보내도 됨
@@ -254,6 +259,35 @@ function secFetchSiteBlocked(req) {
   const site = String(raw).trim().toLowerCase();
   if (!site) return false;
   return site !== "same-origin" && site !== "same-site";
+}
+
+/* 앱 비밀번호(APP_PASSWORD) 검증.
+ * - APP_PASSWORD가 비어 있으면 닫힘(503): 환경변수 누락으로 프록시가 열린 중계소가 되는 일을 막는다.
+ * - X-App-Password 헤더를 trim 없이 그대로 받아 SHA-256 다이제스트끼리 timingSafeEqual로 비교한다.
+ * - 값은 응답·로그 어디에도 남기지 않는다. */
+function sha256Digest(value) {
+  return crypto.createHash("sha256").update(String(value), "utf8").digest();
+}
+
+function verifyAppPassword(req) {
+  const expected = process.env.APP_PASSWORD || "";
+  if (!expected) {
+    return { ok: false, status: 503, payload: { error: "서버 비밀번호 설정이 비어 있어요" } };
+  }
+  const candidate = req && req.headers ? req.headers["x-app-password"] : undefined;
+  if (typeof candidate !== "string" || candidate.length === 0) {
+    return { ok: false, status: 401, payload: { error: "앱 비밀번호가 필요해요. ⚙️ 설정에서 입력해 주세요.", authRequired: true } };
+  }
+  let match = false;
+  try {
+    match = crypto.timingSafeEqual(sha256Digest(expected), sha256Digest(candidate));
+  } catch (e) {
+    match = false;
+  }
+  if (!match) {
+    return { ok: false, status: 401, payload: { error: "앱 비밀번호가 맞지 않아요. ⚙️ 설정에서 다시 확인해 주세요.", authRequired: true } };
+  }
+  return { ok: true };
 }
 
 /* ASK_ACCESS_TOKEN 환경변수가 설정됐을 때만 X-Router-Token 헤더 일치를 요구한다. 비어 있으면(기본) 기존처럼 열어 둔다. */
@@ -1470,10 +1504,11 @@ module.exports = async function handler(req, res) {
   const keys = getKeys();
 
   if (req.method === "GET" || req.method === "HEAD") {
-    /* index.html의 probeServerApi()가 쓰는 server·configured 두 값만 내려준다. */
+    /* index.html의 probeServerApi()가 쓰는 server·configured·authRequired 세 값만 내려준다. */
     sendJson(res, 200, {
       server: true,
-      configured: keys.length > 0
+      configured: keys.length > 0,
+      authRequired: Boolean(process.env.APP_PASSWORD)
     });
     return;
   }
@@ -1492,6 +1527,13 @@ module.exports = async function handler(req, res) {
   /* 브라우저가 교차 사이트(cross-site) 요청이라고 알려 주면 막는다. */
   if (secFetchSiteBlocked(req)) {
     sendJson(res, 403, { error: "이 앱의 화면에서만 부를 수 있어요" });
+    return;
+  }
+
+  /* 모든 POST(chat·lookup 모두)는 앱 비밀번호가 있어야 한다. 속도 제한을 세기 전에 먼저 막는다. */
+  const appPass = verifyAppPassword(req);
+  if (!appPass.ok) {
+    sendJson(res, appPass.status, appPass.payload);
     return;
   }
 

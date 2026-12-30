@@ -2,6 +2,8 @@
 
 보유 중인 AI 도구 중 목적에 맞는 하나를 골라 주고, 그 AI에 바로 붙여넣을 프롬프트를 만들어 복사해 주는 정적 웹앱입니다. 화면은 Apple iOS 리퀴드 글래스 스타일(라이트 / OLED 다크)이며, 입력 카드·보유 AI 20종 3열 그리드·최근 기록만 남긴 초간단 구성입니다.
 
+- **앱 비밀번호 잠금 (?v=21)**: 서버(`/api/ask`)의 모든 POST(chat·lookup)가 `X-App-Password` 헤더를 요구합니다(환경변수 `APP_PASSWORD`와 SHA-256 다이제스트를 `timingSafeEqual`로 비교, 값이 비어 있으면 503 닫힘, `GET /api/ask`는 `authRequired`만 알려 줌). 화면은 `⚙️ 설정 → 🔒 앱 비밀번호`에서 저장을 누른 값만 이 브라우저 `ai_router_app_pass`에 보관하며(초기 로드에는 쓰지 않음), `📤 설정 전체 복사`·`📥 한 번에 넣기` JSON에는 담지 않습니다. 401을 받으면 안내 토스트와 함께 설정 창이 열리고 `#appPassInput`에 포커스합니다.
+
 - **크로스워크 분류 필터 (?v=20)**: `보유 AI 20` 아래에 `전체 N` · `🌐 크로스워크 M` · `미연결 K` 세그먼트 필터를 추가했습니다. 크로스워크 연결 AI 기본값은 `pickle`·`muse`·`chatgpt`·`claude`·`grok` 5종(`DEFAULT_CROSSWALK_IDS`)이며, `⚙️ 설정 → 🛠️ 보유 AI 관리`의 각 AI 행 `CW` 토글을 **누를 때만** `ai_router_cw_ids`에 저장합니다(초기 로드에는 저장 안 함). `🌐 크로스워크` 보기에서만 비공개 방 `to/paultreclauairoom · 개인정보 0%` 안내줄과 `열기 ↗`(`https://crosswalk.to/n`)가 보이고, 그리드 타일 오른쪽 위에 작은 `CW` 표시가 붙습니다. `🌐 크로스워크`·`미연결` 보기에서는 끌기 순서 변경을 막고(`전체에서 순서 변경`), `↕️ 순서`를 누르면 전체 보기로 돌아가 편집을 시작합니다. 결과 카드의 1순위 AI가 크로스워크 연결이면 `🌐 크로스워크` 배지가 함께 보입니다. 설정 JSON(`📤`·`📥`)에 `cwIds`를 담고, `cwIds`가 없는 예전 백업도 그대로 받습니다. 아이콘 캐시 갱신용 `?v=`도 20으로 올렸습니다.
 
 - **Vera Health 앱 직통 (?v=19)**: `verahealth` 타일에 `appUrl: "https://www.verahealth.ai/ko/m/"`를 추가했습니다. Apple `apple-app-site-association`의 Universal Link 패턴 `/*/m/*`와 일치하는 주소라 iOS에서는 Vera Health 앱(`io.vera.app`)을 먼저 열고, 앱이 없거나 웹이면 서버 307 리다이렉트로 `/ko/home` 웹이 열립니다. `openToolSmart`는 `https://` appUrl을 현재 탭 탑레벨 내비게이션(`window.location.href`)으로 열어 Universal Link를 발동합니다. 기존 `url`("https://www.verahealth.ai/ko/home")은 그대로 두었고, 아이콘 캐시 갱신용 `?v=`도 19로 올렸습니다.

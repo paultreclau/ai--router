@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=21" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -539,6 +539,9 @@
     .cw-room-open:active { transform: scale(0.94); }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn-row + .btn-row { margin-top: 8px; }
+    .app-pass-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .app-pass-row .btn { height: 38px; font-size: 12.5px; }
+    #appPassStatus.saved { color: var(--accent); font-weight: 600; }
     #baselineText, #textSheetText {
       width: 100%; min-height: 170px; max-height: 44vh; padding: 12px; border-radius: 14px;
       border: 1px solid var(--hairline); background: var(--field); color: var(--text);
@@ -736,6 +739,15 @@
     </div>
     <button type="button" class="btn wide" id="refreshAppBtn">🔄 앱 전체 새로고침 (최신 반영)</button>
     <p class="hint" style="margin:7px 2px 0;">홈 화면 앱에 최신 화면이 안 보일 때 눌러 주세요. 입력 중인 내용은 지워집니다.</p>
+    <div class="field" style="margin-top:14px;">
+      <label for="appPassInput">🔒 앱 비밀번호</label>
+      <input id="appPassInput" type="password" placeholder="앱 비밀번호 입력" autocomplete="current-password" spellcheck="false" autocapitalize="off" />
+      <div class="app-pass-row">
+        <button type="button" class="btn" id="appPassSave">저장</button>
+        <button type="button" class="btn" id="appPassClear">삭제</button>
+      </div>
+      <div class="hint" id="appPassStatus">미입력 · 서버 호출 전 필요</div>
+    </div>
     <hr class="sep" />
     <details id="toolManager" style="margin-top:0;">
       <summary><span class="summary-title">🛠️ 보유 AI 관리</span><span class="chev">⌄</span></summary>
@@ -1064,6 +1076,7 @@
     const HIDDEN_TOOLS_KEY = "ai_router_hidden_tools_v1";
     const DELETED_TOOLS_KEY = "ai_router_deleted_tools_v1";
     const CROSSWALK_KEY = "ai_router_cw_ids";
+    const APP_PASS_KEY = "ai_router_app_pass"; /* 앱 비밀번호 — 설정 JSON 복사·넣기에는 담지 않는다 */
     const DEFAULT_CROSSWALK_IDS = ["pickle", "muse", "chatgpt", "claude", "grok"];
     let lastPromptRaw = "";
     let lastPromptRawMode = false; /* true 면 원문 그대로(스타일·기준선 없이) */
@@ -2198,7 +2211,7 @@
           lastErr = err;
         }
       }
-      showToast(`AI 분석 실패(${lastErr?.message || "오류"}) · 바로 추천으로 전환`);
+      if (!(lastErr && lastErr.auth)) showToast(`AI 분석 실패(${lastErr?.message || "오류"}) · 바로 추천으로 전환`);
       runRuleEngine(q);
     }
 
@@ -2510,9 +2523,15 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       try {
         const res = await fetch(serverApiUrl() || SERVER_API_PATH, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: askHeaders(),
           body: JSON.stringify({ mode: "lookup", name: name, target: target || "" })
         });
+        if (res.status === 401) {
+          let ej = null;
+          try { ej = await res.json(); } catch {}
+          if (Date.now() - lastAuthPromptAt > 1200) { lastAuthPromptAt = Date.now(); promptForAppPassword(ej && ej.error); }
+          return null;
+        }
         if (!res.ok) return null;
         const data = await res.json();
         if (!data || data.ok !== true) return null;
@@ -2653,13 +2672,20 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       };
     }
 
-    /* 예전 설정 JSON(One AI 키 포함)도 그대로 받아 넘긴다. One AI 값은 버리고 Gemini만 남긴다. */
+    /* 예전 설정 JSON(One AI 키 포함)도 그대로 받아 넘긴다. One AI 값은 버리고 Gemini만 남긴다.
+     * 앱 비밀번호는 설정 JSON으로 옮기지 않는다 — 들어 있어도 버린다. */
     function sanitizeRouterCfg(obj) {
       const o = (obj && typeof obj === "object") ? obj : {};
       if (!o.keys || typeof o.keys !== "object") o.keys = {};
       if (!o.models || typeof o.models !== "object") o.models = {};
       delete o.keys.oneai;
       delete o.models.oneai;
+      delete o.appPassword;
+      delete o.appPasswordHash;
+      delete o.appPass;
+      delete o.app_password;
+      delete o.ai_router_app_pass;
+      delete o[APP_PASS_KEY];
       const legacyKey = (typeof o.apiKey === "string" ? o.apiKey : "").trim();
       if (!o.keys.gemini && o.provider !== "oneai" && /^AIza/.test(legacyKey)) o.keys.gemini = legacyKey;
       const legacyModel = (typeof o.model === "string" ? o.model : "").trim();
@@ -2725,10 +2751,46 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     const SERVER_API_PATH = "/api/ask";
     let serverState = "unknown"; /* unknown | ready | none */
     let serverProbe = null;
+    let serverAuthRequired = false;
+    let lastAuthPromptAt = 0;
 
     function serverApiUrl() {
       if (location.protocol !== "http:" && location.protocol !== "https:") return "";
       try { return new URL(SERVER_API_PATH, location.href).toString(); } catch { return ""; }
+    }
+
+    /* 🔒 앱 비밀번호 — 이 브라우저 localStorage에만 보관하고 /api/ask POST마다 X-App-Password 헤더로 보낸다. */
+    function getSavedAppPass() {
+      try { return localStorage.getItem(APP_PASS_KEY) || ""; } catch { return ""; }
+    }
+
+    /* /api/ask POST 공통 헤더. 저장된 비밀번호가 없으면 헤더를 붙이지 않는다(서버가 401로 안내). */
+    function askHeaders() {
+      const pass = getSavedAppPass();
+      const h = { "Content-Type": "application/json" };
+      if (pass) h["X-App-Password"] = pass;
+      return h;
+    }
+
+    function renderAppPassStatus(notice) {
+      const el = $("appPassStatus");
+      if (!el) return;
+      const saved = !!getSavedAppPass();
+      el.textContent = saved ? "저장됨 · 이 기기 브라우저에만 보관" : (notice || "미입력 · 서버 호출 전 필요");
+      el.classList.toggle("saved", saved);
+    }
+
+    /* 401을 받았을 때: 안내 토스트 + 설정 창을 열어 앱 비밀번호 칸에 포커스. */
+    function promptForAppPassword(msg) {
+      const dlg = $("settingsDialog");
+      if (dlg && !dlg.open) openSettingsModal();
+      renderAppPassStatus("⚠️ 앱 비밀번호가 필요해요 · 입력 후 저장해 주세요");
+      showToast(msg || "앱 비밀번호가 필요해요 · ⚙️ 설정에서 입력해 주세요");
+      const input = $("appPassInput");
+      if (input) {
+        try { input.scrollIntoView({ block: "center" }); } catch {}
+        input.focus();
+      }
     }
 
     /* 서버에 Gemini 키가 들어 있는지 한 번만 확인한다. GitHub Pages처럼 서버가 없으면 404 → 없음. */
@@ -2742,6 +2804,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
           if (!res.ok) throw new Error("no server");
           const data = await res.json();
           serverState = (data && data.server === true && data.configured === true) ? "ready" : "none";
+          serverAuthRequired = !!(data && data.authRequired === true);
         } catch {
           serverState = "none";
         }
@@ -2754,7 +2817,12 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     function renderServerStatus() {
       const el = $("serverStatus");
       if (el) {
-        if (serverState === "ready") el.textContent = "🔒 서버 키 연결됨 · 이 화면에서는 키를 넣지 않아도 바로 답변돼요";
+        if (serverState === "ready") {
+          const needPass = serverAuthRequired && !getSavedAppPass();
+          el.textContent = needPass
+            ? "🔒 서버 연결됨 · 위 🔒 앱 비밀번호를 입력·저장해 주세요"
+            : "🔒 서버 키 연결됨 · 이 화면에서는 키를 넣지 않아도 바로 답변돼요";
+        }
         else if (serverState === "none") el.textContent = "🔑 서버 키 없음 · 아래에 내 Gemini 키를 넣어 주세요";
         else el.textContent = "🔌 서버 연결 확인 중…";
       }
@@ -2769,7 +2837,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       try {
         const s = getSavedSettings();
         if ((s.keys.gemini || "").trim()) label = "🔑 내 키 저장됨";
-        else if (serverState === "ready") label = "🔒 서버 키 연결됨";
+        else if (serverState === "ready") label = serverAuthRequired ? (getSavedAppPass() ? "🔒 비번 저장됨" : "🔒 앱 비밀번호 필요") : "🔒 서버 키 연결됨";
         else if (serverState === "none") label = "키 없음 · 설정 필요";
         else label = "확인 중…";
       } catch { label = "확인 중…"; }
@@ -2802,6 +2870,9 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       /* 키·모델 영역은 열 때마다 항상 접힌 상태로 시작한다. */
       const ak = $("apiKeyBlock");
       if (ak) ak.open = false;
+      const ap = $("appPassInput");
+      if (ap) ap.value = ""; /* 저장된 앱 비밀번호는 화면에 다시 채우지 않는다 */
+      renderAppPassStatus();
       renderApiKeySummary();
       renderToolManager();
       $("settingsDialog").showModal();
@@ -2809,7 +2880,34 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
 
     $("openSettings").addEventListener("click", openSettingsModal);
     $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
+
+    /* 🔒 앱 비밀번호 저장·삭제 — 누를 때만 localStorage에 쓴다(초기 로드에는 쓰지 않음). */
+    $("appPassSave").addEventListener("click", () => {
+      const input = $("appPassInput");
+      const v = input ? input.value : "";
+      if (!v) { showToast("앱 비밀번호를 먼저 입력해 주세요"); if (input) input.focus(); return; }
+      try { localStorage.setItem(APP_PASS_KEY, v); } catch {}
+      if (input) input.value = "";
+      renderAppPassStatus();
+      renderApiKeySummary();
+      showToast("🔒 앱 비밀번호를 이 기기에 저장했어요");
+    });
+    $("appPassClear").addEventListener("click", () => {
+      try { localStorage.removeItem(APP_PASS_KEY); } catch {}
+      const input = $("appPassInput");
+      if (input) input.value = "";
+      renderAppPassStatus();
+      renderApiKeySummary();
+      showToast("🔒 앱 비밀번호를 지웠어요");
+    });
+
     $("saveSettings").addEventListener("click", () => {
+      const typedAppPass = $("appPassInput") ? $("appPassInput").value : "";
+      if (typedAppPass) {
+        try { localStorage.setItem(APP_PASS_KEY, typedAppPass); } catch {}
+        $("appPassInput").value = "";
+        renderAppPassStatus();
+      }
       const mainKey = $("apiKeyInput").value.trim();
       const backupKey = $("apiKey2Input").value.trim();
       const model = $("modelInput").value.trim();
@@ -2829,9 +2927,16 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     });
 
     $("exportRouterCfgBtn").addEventListener("click", async () => {
-      /* 보유 AI(직접 추가·감춤·뺀 목록·순서)도 같이 담아 복사한다. */
+      /* 보유 AI(직접 추가·감춤·뺀 목록·순서)도 같이 담아 복사한다. 앱 비밀번호는 절대 담지 않는다. */
       persistToolState();
-      const raw = localStorage.getItem(STORAGE_KEY) || "{}";
+      let cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {}; } catch { cfg = {}; }
+      delete cfg.appPassword;
+      delete cfg.appPasswordHash;
+      delete cfg.appPass;
+      delete cfg.ai_router_app_pass;
+      delete cfg[APP_PASS_KEY];
+      const raw = JSON.stringify(cfg);
       const ok = await copyText("AIROUTER_CFG:" + btoa(unescape(encodeURIComponent(raw))));
       showToast(ok ? "📤 설정 전체 복사 완료 · 홈화면 앱에서 '넣기'" : "복사가 막혔어요");
     });
@@ -3019,11 +3124,17 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       }
       const res = await fetch(serverApiUrl() || SERVER_API_PATH, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: askHeaders(),
         body: JSON.stringify(payload)
       });
       let data = null;
       try { data = await res.json(); } catch {}
+      if (res.status === 401) {
+        const authErr = new Error((data && data.error) || "앱 비밀번호가 필요해요. ⚙️ 설정에서 입력해 주세요.");
+        authErr.auth = true;
+        if (Date.now() - lastAuthPromptAt > 1200) { lastAuthPromptAt = Date.now(); promptForAppPassword(data && data.error); }
+        throw authErr;
+      }
       if (!res.ok) {
         const detail = data && (data.error || data.message) ? String(data.error || data.message) : "";
         throw new Error(`서버 HTTP ${res.status}${detail ? " - " + detail : ""}`);
