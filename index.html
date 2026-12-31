@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=25" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=26" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -3513,7 +3513,8 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
     }
 
     (function initPullToClear() {
-      const THRESHOLD = 70;
+      const THRESHOLD = 120;
+      const DEADZONE = 12;
       let startY = 0, startX = 0, pulling = false, dist = 0;
       const ind = document.createElement("div");
       ind.className = "pull-ind";
@@ -3549,12 +3550,18 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
         if (!pulling || e.touches.length !== 1) return;
         const dy = e.touches[0].clientY - startY;
         const dx = e.touches[0].clientX - startX;
-        if (dy <= 0 || window.scrollY > 1 || Math.abs(dx) > Math.abs(dy) || document.querySelector('.drag-ghost')) {
+        if (dy <= 0 || window.scrollY > 1 || Math.abs(dx) * 1.4 > dy || document.querySelector('.drag-ghost')) {
           collapse();
           return;
         }
         dist = dy;
-        ind.style.height = Math.min(34, Math.round(dy * 0.42)) + "px";
+        if (dy < DEADZONE) {
+          ind.style.height = "0px";
+          ind.textContent = "";
+          ind.classList.remove("armed");
+          return;
+        }
+        ind.style.height = Math.min(36, Math.round((dy - DEADZONE) * 0.34)) + "px";
         ind.textContent = dy >= THRESHOLD ? "🧹 놓으면 입력창을 비웁니다" : "↓ 당겨서 입력창 비우기";
         ind.classList.toggle("armed", dy >= THRESHOLD);
       }, { passive: true });
