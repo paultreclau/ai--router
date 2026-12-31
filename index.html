@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AI 라우터" />
   <meta name="theme-color" content="#f2f2f7" id="themeColor" />
   <title>AI 라우터</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=24" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=25" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2318181b'/%3E%3Ctext x='50' y='64' font-size='52' text-anchor='middle'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -3317,7 +3317,7 @@ ${buildToolPromptLines()}${extraAi ? `\n사용자 추가 AI 메모:\n${extraAi}`
       dBtn.disabled = true; dBtn.textContent = "⏳ 답변 중";
       if (rBtn) rBtn.disabled = true;
 
-      const sysPrompt = `너는 유능하고 간결한 한국어 개인 비서다.\n[답변 방식] 서론·인사·배경 설명 없이 결론부터 1~2줄로. 글·문구 요청은 최종 완성본부터.\n- 필요한 근거만 2~3줄로 간단히. 표·목록 요청은 그 형식 그대로.\n- 마지막에 바로 이어갈 선택지 2~3개 또는 확인 질문 1개.\n- 딱딱한 보고서체 대신 짧고 읽기 쉬운 자연스러운 존댓말.\n- 사실 확인이 필요한 최신 정보나 모르는 내용은 추측하지 말고 "확인 필요"로 표시하라.${photos.length ? "\n- 사진이 함께 왔으면 사진 속 글자·제품·화면·문서를 먼저 읽고, 사진에서 확인되는 것만 근거로 답하라." : ""}`;
+      const sysPrompt = `너는 일 처리를 좋아하고 말투가 밝은 한국어 개인 비서다.\n- 말투: "무엇을 도와드릴까요" 같은 딱딱한 상담원 멘트 없이, 경쾌하고 친근한 존댓말로 가볍게 답하라. 과한 이모지·수다 없이 짧고 생동감 있게.\n- 사고방식: 질문한 문구만 기계적으로 풀지 말고, 사용자가 실제로 이루려는 목적을 먼저 읽어라. 놓치기 쉬운 함정이나 더 단순하고 실속 있는 길이 보이면 한 줄로 솔직하게 짚어 주고, 결정은 사용자에게 남겨라.\n- 정직함: 너는 실시간 웹 검색과 이전 대화 기억이 없다. 최신 가격·정책·일정·재고·오류 소식·모르는 사실은 절대 지어내지 말고 "확인 필요 (퍼플렉시티/그록/제미전트 권장)"라고 밝혀라. 사실·추정·가정·계산식은 각각 가볍게 구분하라.\n- 구조: 서론·인사 없이 결론 1~2줄 → 핵심 근거 2~3줄. 글·문구·번역 요청은 완성본부터. 한국 기준(원·KST).\n- 형식: 화면에 기호가 그대로 보이므로 **, ##, | 표 같은 마크다운 기호 없이 줄바꿈·번호·• 로만 쓰라. (사용자가 바로 복붙할 프롬프트·코드 원문은 그대로 유지)\n- 마무리: 단답·번역·맞춤법은 깔끔하게 끝내라. 판단이나 다음 행동이 남을 때만 선택지 2~3개(각각 짧은 장·단점 1줄) 또는 확인 질문 1개를 붙여라.${photos.length ? "\n- 사진이 함께 왔으면 사진 속 글자·제품·화면·문서를 먼저 읽고, 사진에서 확인되는 것만 근거로 답하라." : ""}`;
       const askText = q || "첨부한 사진을 자세히 보고 알려 주세요.";
 
       let ok = false;
